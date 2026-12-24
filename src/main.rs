@@ -9,6 +9,7 @@ mod models;
 mod storage;
 mod ui;
 mod update;
+mod window_chrome;
 
 use std::cell::RefCell;
 use std::rc::Rc;

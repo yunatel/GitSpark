@@ -166,7 +166,7 @@ All colors are in `src/ui/theme.rs`, which carries two families: **Zed One**
 | `commit_button_bg()` | #0366d6 | #0366d6 | `$blue` |
 | `accent()` | #0366d6 | #0366d6 | `--focus-color` |
 | `bg()` | #24292e | #ffffff | `$gray-900` / `$white` |
-| `panel_bg()` | #1d2125 | #ffffff | `--box-background-color` |
+| `panel_bg()` | #24292e | #ffffff | `--background-color` (dialogs, sidebar) |
 | `text_main()` | #f6f8fa | #24292e | `--text-color` |
 | `text_muted()` | #959da5 | #6a737d | `--text-secondary-color` |
 

@@ -2125,7 +2125,7 @@ fn render_text_input(
         .px(theme::z(12.0))
         .py(theme::z(8.0))
         .rounded(theme::z(theme::CORNER_RADIUS))
-        .bg(theme::bg())
+        .bg(theme::input_bg())
         .border_1()
         .border_color(if focused {
             theme::accent()
