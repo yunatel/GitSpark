@@ -152,21 +152,35 @@ h_resizable("panel-group-id")
 
 Panels fill their parent. Don't hardcode widths on child content — use `.size_full()`.
 
-## Theme Color Mapping (GitHub Desktop Dark)
+## Theme Color Mapping (GitHub Desktop)
 
-All colors are in `src/ui/theme.rs`. Key mappings from GitHub Desktop's SCSS:
+All colors are in `src/ui/theme.rs`, which carries two families: **Zed One**
+(default, described by the tables in `design.md` §2–§3) and **GitHub Desktop**
+(`design.md` §13.1). Key GitHub Desktop mappings:
 
-| Token | Hex | GitHub Desktop Variable |
-|-------|-----|------------------------|
-| `toolbar_bg()` | #0a0e14 | `darken($gray-900, 3%)` |
-| `toolbar_button_border()` | #141414 | `--box-border-color` |
-| `toolbar_hover_bg()` | #30363d | `--toolbar-button-hover-background-color` |
-| `commit_button_bg()` | #0969da | `$blue` |
-| `accent()` | #1f6feb | `--focus-color` |
-| `bg()` | #0d1117 | `$gray-900` |
-| `panel_bg()` | #161b22 | sidebar/panel background |
-| `text_main()` | #c9d1d9 | `--text-color` |
-| `text_muted()` | #8b949e | `--text-secondary-color` |
+| Token | Dark | Light | GitHub Desktop Variable |
+|-------|------|-------|------------------------|
+| `toolbar_bg()` | #1d2125 | #24292e | `darken($gray-900, 3%)` / `$gray-900` |
+| `toolbar_button_border()` | #141414 | #e1e4e8 | `--box-border-color` |
+| `toolbar_hover_bg()` | #2f363d | #2f363d | `$gray-800` (both arms) |
+| `commit_button_bg()` | #0366d6 | #0366d6 | `$blue` |
+| `accent()` | #0366d6 | #0366d6 | `--focus-color` |
+| `bg()` | #24292e | #ffffff | `$gray-900` / `$white` |
+| `panel_bg()` | #24292e | #ffffff | `--background-color` (dialogs, sidebar) |
+| `text_main()` | #f6f8fa | #24292e | `--text-color` |
+| `text_muted()` | #959da5 | #6a737d | `--text-secondary-color` |
+
+The GitHub Desktop light **toolbar is dark** ($gray-900); use `toolbar_text()`
+and `toolbar_text_muted()` for toolbar/title-bar content instead of
+`text_main()`/`text_muted()`. The source is primer-support v4
+(`$gray-900` = `#24292e`, `$blue` = `#0366d6`).
+
+On Windows/Linux the window has a custom title strip (`src/ui/titlebar.rs`)
+with the GitHub Desktop menu bar (`File`, `Edit`, `View`, `Repository`,
+`Branch`, `Help`) and, on Windows, custom window controls. On GPUI 0.2.2 do
+not put `prevent_default` on the window-control mouse-down handler — it stops
+the native non-client button press. Settings are `File ▸ Options`; the gear in
+the commit form is reserved for GitHub Desktop's "Configure commit options".
 
 Font: `system-ui` (San Francisco on macOS), base size 12px.
 

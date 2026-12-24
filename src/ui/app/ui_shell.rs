@@ -173,7 +173,8 @@ impl Render for GitSparkApp {
         //
         // On platforms without a native title bar there are no traffic lights
         // to clear, so the row is the tab strip and nothing else.
-        let titlebar_row = {
+        #[cfg(target_os = "macos")]
+        let chrome: AnyElement = {
             let row = h_flex()
                 .id("window-titlebar-spacer")
                 .w_full()
@@ -198,24 +199,71 @@ impl Render for GitSparkApp {
                             &self.update_state,
                             cx.listener(Self::handle_update_indicator_click),
                         )),
-                );
-
-            #[cfg(target_os = "macos")]
-            let row = row.pl(theme::z(theme::TRAFFIC_LIGHT_INSET)).on_click(
-                |event: &ClickEvent, window: &mut Window, _| {
+                )
+                .pl(theme::z(theme::TRAFFIC_LIGHT_INSET))
+                .on_click(|event: &ClickEvent, window: &mut Window, _| {
                     // Double-click still zooms the window. The tabs stop the
                     // event themselves, so this only fires on the bare strip.
                     if event.click_count() == 2 {
                         window.titlebar_double_click();
                     }
-                },
-            );
-
-            // The row and the toolbar below it share `panel_bg`, so without a
-            // rule they read as one tall undifferentiated strip.
-            row.bg(theme::panel_bg())
+                })
+                // GitHub Desktop's title bar is $gray-900 in both arms while
+                // the toolbar below it changes shade; Zed keeps both on the
+                // chrome surface. The row uses its own token for that reason.
+                .bg(theme::titlebar_bg())
                 .border_b_1()
-                .border_color(theme::border())
+                .border_color(theme::titlebar_border());
+            row.into_any_element()
+        };
+
+        #[cfg(not(target_os = "macos"))]
+        let chrome: AnyElement = {
+            // The in-window menu bar is built from the same menu definitions
+            // the native macOS menu uses. It is rebuilt when enablement
+            // changes, because PopupMenu caches its items at open time.
+            let availability = self.native_menu_availability();
+            if self.menu_bar.is_none() || self.menu_bar_availability != Some(availability) {
+                crate::install_native_menus(cx, availability);
+                self.menu_bar = Some(crate::ui::titlebar::MenuBar::new(cx));
+                self.menu_bar_availability = Some(availability);
+            }
+            let menu_bar = self
+                .menu_bar
+                .clone()
+                .expect("menu bar is created above");
+            let update_indicator = crate::ui::update_indicator::render(
+                &self.update_state,
+                cx.listener(Self::handle_update_indicator_click),
+            );
+            let menu_row =
+                crate::ui::titlebar::render_menu_row(menu_bar, update_indicator, window, cx);
+
+            let tabs_row = if crate::ui::repo_tab_bar::should_render(self) {
+                Some(
+                    h_flex()
+                        .id("window-titlebar-spacer")
+                        .w_full()
+                        .h(theme::z(theme::TITLEBAR_HEIGHT))
+                        .flex_shrink_0()
+                        .child(crate::ui::repo_tab_bar::render_if_needed(
+                            self,
+                            cx.entity().clone(),
+                        ))
+                        .bg(theme::titlebar_bg())
+                        .border_b_1()
+                        .border_color(theme::titlebar_border()),
+                )
+            } else {
+                None
+            };
+
+            v_flex()
+                .w_full()
+                .flex_shrink_0()
+                .child(menu_row)
+                .children(tabs_row)
+                .into_any_element()
         };
 
         let mut root = v_flex()
@@ -236,7 +284,7 @@ impl Render for GitSparkApp {
             .bg(theme::bg())
             .font_family(".SystemUIFont")
             .text_size(theme::z(theme::FONT_SIZE))
-            .child(titlebar_row)
+            .child(chrome)
             .child(
                 div().w_full().flex_1().min_h_0().child(
                     h_resizable("main-panels")
@@ -1304,7 +1352,7 @@ impl GitSparkApp {
             .py(theme::z(theme::SPACE_2))
             .bg(theme::toolbar_bg())
             .border_b_1()
-            .border_color(theme::toolbar_button_border())
+            .border_color(theme::toolbar_border())
             .child(repo_section);
 
         // --- Right: worktree + branch + network ---
@@ -1392,7 +1440,7 @@ impl GitSparkApp {
             .py(theme::z(theme::SPACE_2))
             .bg(theme::toolbar_bg())
             .border_b_1()
-            .border_color(theme::toolbar_button_border())
+            .border_color(theme::toolbar_border())
             .child(branch_section)
             .child(toolbar::vertical_divider())
             .child(
@@ -2442,14 +2490,6 @@ impl GitSparkApp {
         self.close_history_context_menu();
     }
 
-    pub(crate) fn open_settings_modal(
-        &mut self,
-        section: Option<crate::ui::ui_state::SettingsSection>,
-        cx: &mut Context<Self>,
-    ) {
-        self.open_global_settings_modal(section, cx);
-    }
-
     pub(crate) fn open_global_settings_modal(
         &mut self,
         section: Option<crate::ui::ui_state::SettingsSection>,
@@ -3101,7 +3141,7 @@ impl GitSparkApp {
                 .id(SharedString::from(id.to_string()))
                 .w_full()
                 .h(px(80.0))
-                .bg(theme::bg())
+                .bg(theme::input_bg())
                 .border_1()
                 .border_color(border)
                 .rounded_t(theme::z(theme::CORNER_RADIUS))
@@ -3123,7 +3163,7 @@ impl GitSparkApp {
                 .h(px(25.0))
                 .flex()
                 .items_center()
-                .bg(theme::bg())
+                .bg(theme::input_bg())
                 .border_1()
                 .border_color(border)
                 .px(px(8.0))
@@ -3185,24 +3225,6 @@ impl GitSparkApp {
             self.repo.snapshot.is_some() && file_count > 0 && !self.commit.ai_in_flight;
 
         // Action bar buttons (below description, matching GitHub Desktop layout)
-        let action_bar_btn = |id: &str, icon: IconName| -> Stateful<Div> {
-            div()
-                .id(SharedString::from(id.to_string()))
-                .flex_shrink_0()
-                .cursor_pointer()
-                .hover(|s| s.bg(theme::hover_bg()))
-                .rounded(px(3.0))
-                .w(px(18.0))
-                .h(px(17.0))
-                .items_center()
-                .justify_center()
-                .child(
-                    Icon::new(icon)
-                        .size(px(14.0))
-                        .text_color(theme::text_muted()),
-                )
-        };
-
         let sparkle_button = div()
             .id("ai-generate-btn")
             .flex_shrink_0()
@@ -3231,18 +3253,10 @@ impl GitSparkApp {
                 app.generate_ai_commit(cx);
             }));
 
-        let settings_button = action_bar_btn("commit-settings-btn", IconName::Settings).on_click(
-            cx.listener(|app, _evt, window, cx| {
-                app.open_settings_modal(Some(crate::ui::ui_state::SettingsSection::Ai), cx);
-                app.activate_settings_field(
-                    settings_modal::default_settings_field(
-                        crate::ui::ui_state::SettingsSection::Ai,
-                    ),
-                    window,
-                    cx,
-                );
-            }),
-        );
+        // The gear here is GitHub Desktop's "Configure commit options" button,
+        // not the global settings entry point. Settings now live in
+        // File ▸ Options (macOS keeps its app menu); until commit options are
+        // ported this corner stays empty rather than opening the wrong panel.
 
         // Action bar — sits below the description textarea
         let action_bar = h_flex()
@@ -3256,15 +3270,7 @@ impl GitSparkApp {
             .border_t_0()
             .border_color(theme::surface_bg_alt())
             .rounded_b(theme::z(theme::CORNER_RADIUS))
-            .child(sparkle_button)
-            .child(
-                div()
-                    .w(px(1.0))
-                    .h(px(12.0))
-                    .bg(theme::surface_bg_alt())
-                    .mx(px(2.0)),
-            )
-            .child(settings_button);
+            .child(sparkle_button);
 
         // Auto-placeholder: "Update filename" for a single included file, else generic
         let summary_placeholder = if self.commit.summary.is_empty() {
@@ -3388,7 +3394,7 @@ impl GitSparkApp {
             .w_full()
             .border_t_1()
             .border_color(theme::toolbar_button_border())
-            .bg(theme::panel_bg())
+            .bg(theme::commit_form_bg())
             .p(px(10.0))
             .gap(px(10.0))
             .child(

@@ -449,7 +449,7 @@ fn render_text_box(
         .h(theme::z(30.0))
         .flex()
         .items_center()
-        .bg(theme::bg())
+        .bg(theme::input_bg())
         .border_1()
         .border_color(border)
         .px(theme::z(8.0))

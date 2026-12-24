@@ -878,6 +878,7 @@ fn render_appearance_section(
     cx: &mut Context<GitSparkApp>,
 ) -> impl IntoElement {
     let current = theme::appearance();
+    let current_family = theme::theme_family();
 
     v_flex()
         .w_full()
@@ -885,13 +886,43 @@ fn render_appearance_section(
         .child(render_section_header(
             "Appearance",
             "Theme",
-            "Light and dark are the same tokens resolved differently — see design.md \u{00A7}13.",
+            "A theme family picks the palette; the appearance picks its light or dark arm \u{2014} see design.md \u{00A7}13.",
         ))
         .child(
             v_flex()
                 .w_full()
                 .gap(theme::z(10.0))
-                .child(render_field_label("Theme", None))
+                .child(render_field_label(
+                    "Theme",
+                    Some("GitHub Desktop mirrors its light and dark palettes exactly."),
+                ))
+                .child(
+                    h_flex()
+                        .w_full()
+                        .gap(theme::z(12.0))
+                        .items_start()
+                        .child(render_theme_family_option(
+                            "settings-theme-family-zed",
+                            theme::ThemeFamily::Zed,
+                            current_family == theme::ThemeFamily::Zed,
+                            cx,
+                        ))
+                        .child(render_theme_family_option(
+                            "settings-theme-family-github-desktop",
+                            theme::ThemeFamily::GitHubDesktop,
+                            current_family == theme::ThemeFamily::GitHubDesktop,
+                            cx,
+                        )),
+                ),
+        )
+        .child(
+            v_flex()
+                .w_full()
+                .gap(theme::z(10.0))
+                .child(render_field_label(
+                    "Appearance",
+                    Some("Light, Dark, or follow the system."),
+                ))
                 .child(
                     h_flex()
                         .w_full()
@@ -1073,6 +1104,84 @@ fn render_picker_option(
         })
 }
 
+fn render_theme_family_option(
+    id: &'static str,
+    family: theme::ThemeFamily,
+    selected: bool,
+    cx: &mut Context<GitSparkApp>,
+) -> impl IntoElement {
+    let border = if selected {
+        theme::accent()
+    } else {
+        theme::border()
+    };
+    let description = match family {
+        theme::ThemeFamily::Zed => "The app's original One Dark / One Light palette.",
+        theme::ThemeFamily::GitHubDesktop => "GitHub Desktop's own light and dark palettes.",
+    };
+    v_flex()
+        .id(id)
+        .flex_1()
+        .max_w(theme::z(274.0))
+        .cursor_pointer()
+        .on_click(cx.listener(move |app, _evt, _win, cx| {
+            app.set_theme_family(family, cx);
+        }))
+        .gap(theme::z(6.0))
+        .p(theme::z(12.0))
+        .rounded(theme::z(theme::CORNER_RADIUS))
+        .border_1()
+        .border_color(border)
+        .bg(if selected {
+            theme::selected_bg()
+        } else {
+            theme::surface_bg()
+        })
+        .hover(|s| s.bg(theme::list_hover_bg()))
+        .child(
+            h_flex()
+                .gap(theme::z(8.0))
+                .items_center()
+                .child(
+                    div()
+                        .w(theme::z(14.0))
+                        .h(theme::z(14.0))
+                        .rounded_full()
+                        .border_1()
+                        .border_color(if selected {
+                            theme::accent()
+                        } else {
+                            theme::text_muted()
+                        })
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .when(selected, |el| {
+                            el.child(
+                                div()
+                                    .w(theme::z(7.0))
+                                    .h(theme::z(7.0))
+                                    .rounded_full()
+                                    .bg(theme::accent()),
+                            )
+                        }),
+                )
+                .child(
+                    div()
+                        .text_size(theme::z(13.0))
+                        .text_color(theme::text_main())
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(family.label()),
+                ),
+        )
+        .child(
+            div()
+                .text_size(theme::z(theme::FONT_SIZE_SM))
+                .text_color(theme::text_muted())
+                .child(description),
+        )
+}
+
 fn render_theme_option(
     id: &'static str,
     label: &'static str,
@@ -1087,31 +1196,11 @@ fn render_theme_option(
         theme::border()
     };
     // A preview card depicts ONE arm, and must keep depicting it while the app
-    // is in the other — so it cannot read live tokens. These literals are the
-    // only sanctioned ones outside theme.rs, and they mirror it exactly.
-    // (The System card passes `dark_preview = theme::is_dark()`, so it
-    // correctly previews whatever the OS currently resolves to.)
-    let arm: [Hsla; 7] = if dark_preview {
-        [
-            gpui::rgb(0x1a1d22).into(), // shell
-            gpui::rgb(0x0e1013).into(), // buffer
-            gpui::rgb(0x868d99).into(), // muted
-            gpui::rgb(0x74ade8).into(), // accent
-            gpui::rgb(0xa1c181).into(), // added
-            gpui::rgb(0xd07277).into(), // deleted
-            gpui::rgb(0xd3d7de).into(), // text — the card labels itself
-        ]
-    } else {
-        [
-            gpui::rgb(0xeaeaeb).into(),
-            gpui::rgb(0xffffff).into(),
-            gpui::rgb(0x6b6d76).into(),
-            gpui::rgb(0x4257c9).into(),
-            gpui::rgb(0x3f8a3a).into(),
-            gpui::rgb(0xc0392e).into(),
-            gpui::rgb(0x383a41).into(),
-        ]
-    };
+    // is in the other — so it cannot read live tokens. `theme::preview_swatch`
+    // owns those literals (for both families) so the modal does not duplicate
+    // the palette. (The System card passes `dark_preview = theme::is_dark()`,
+    // so it correctly previews whatever the OS currently resolves to.)
+    let arm: [Hsla; 7] = theme::preview_swatch(dark_preview);
     let [
         shell_bg,
         sidebar_bg,
@@ -2036,7 +2125,7 @@ fn render_text_input(
         .px(theme::z(12.0))
         .py(theme::z(8.0))
         .rounded(theme::z(theme::CORNER_RADIUS))
-        .bg(theme::bg())
+        .bg(theme::input_bg())
         .border_1()
         .border_color(if focused {
             theme::accent()

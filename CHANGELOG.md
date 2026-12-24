@@ -2,6 +2,33 @@
 
 ## [Unreleased]
 
+### Added
+
+- **GitHub Desktop as a second theme family.** Settings ▸ Appearance now picks
+  a theme family (Zed One or GitHub Desktop) independently of the
+  Light / Dark / System appearance. The GitHub Desktop family uses that app's
+  own palettes — `$gray-900` surfaces, the dark toolbar in light mode, its
+  syntax colors, and the exact diff/list variables. The default stays the
+  existing Zed One family, so current users see no change until they switch.
+- **An in-window GitHub Desktop-style menu bar on Windows and Linux.** The
+  title strip now holds `File`, `Edit`, `View`, `Repository`, `Branch` and
+  `Help`; on Windows it replaces the native window title bar and adds custom
+  minimize / maximize-restore / close buttons. Repository tabs moved to their
+  own row directly beneath it. `Settings` is now `File ▸ Options` on those
+  platforms (macOS keeps its app menu), the Edit items replay the platform
+  edit shortcut, and the commit-form gear no longer opens global settings —
+  it is reserved for GitHub Desktop's "Configure commit options" button.
+  Windows/Linux primary shortcuts now use `Ctrl` rather than `Win`.
+
+### Fixed
+
+- **GitHub Desktop's surface mapping had the wrong variables.** Its sidebar
+  and dialogs use `--background-color`, while its changes header, commit form
+  and alternate panels use `--box-alt-background-color`; they had been mapped
+  to `--box-background-color` and `--secondary-button-background`, making the
+  light theme's sidebar and commit area the wrong shade and the dark theme's
+  panels one step too light. Text inputs now use GitHub Desktop's
+  `--box-background-color` as well.
 ## [0.9.1] - 2026-08-23
 
 ### Added

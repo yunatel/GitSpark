@@ -57,7 +57,16 @@ pub fn render_toolbar_section(
     is_in_progress: bool,
     disabled: bool,
 ) -> Stateful<Div> {
-    let title_row = h_flex().items_center().child(title_label(title));
+    // GitHub Desktop's light toolbar is dark, so a closed section needs light
+    // text while an open one sits on the reading surface and needs the normal
+    // ramp. In Zed the two ramps coincide, so this changes nothing there.
+    let (title_color, muted_color) = if is_open {
+        (theme::text_main(), theme::text_muted())
+    } else {
+        (theme::toolbar_text(), theme::toolbar_text_muted())
+    };
+
+    let title_row = h_flex().items_center().child(title_label(title, title_color));
 
     let bg = if is_open {
         theme::bg()
@@ -69,16 +78,16 @@ pub fn render_toolbar_section(
         div().flex_shrink_0().child(
             Icon::new(IconName::LoaderCircle)
                 .size(z(CARET_ICON_SIZE))
-                .text_color(theme::text_muted()),
+                .text_color(muted_color),
         )
     } else if is_open {
         div().flex_shrink_0().child(
             Icon::new(IconName::ChevronUp)
                 .size(z(CARET_ICON_SIZE))
-                .text_color(theme::text_muted()),
+                .text_color(muted_color),
         )
     } else {
-        caret_icon()
+        caret_icon(muted_color)
     };
 
     h_flex()
@@ -90,21 +99,29 @@ pub fn render_toolbar_section(
         .pr(z(SECTION_INNER_PADDING))
         .gap(z(SECTION_GAP))
         .bg(bg)
-        .child(render_toolbar_icon(icon))
+        .child(render_toolbar_icon(icon, title_color))
         .child(
             v_flex()
                 .flex_1()
                 .gap(z(2.0))
                 .overflow_hidden()
-                .child(description_label(description))
+                .child(description_label(description, muted_color))
                 .child(title_row),
         )
         .child(caret)
         .when(disabled, |style| style.opacity(0.55))
         .when(!disabled, |style| {
-            style
-                .cursor_pointer()
-                .hover(|style| style.bg(theme::toolbar_hover_bg()))
+            style.cursor_pointer().hover(move |style| {
+                // An open section sits on `bg()`; in GitHub Desktop's light
+                // arm that is white while the closed toolbar is dark, so the
+                // hover fill has to come from the same arm as the background.
+                let hover = if is_open {
+                    theme::hover_bg()
+                } else {
+                    theme::toolbar_hover_bg()
+                };
+                style.bg(hover)
+            })
         })
 }
 
@@ -128,10 +145,16 @@ pub fn render_network_parts(
     let badges: Option<Div> = if ahead > 0 || behind > 0 {
         let mut row = h_flex().gap(z(4.0));
         if ahead > 0 {
-            row = row.child(count_badge(&format!("{ahead} \u{2191}")));
+            row = row.child(count_badge(
+                &format!("{ahead} \u{2191}"),
+                theme::toolbar_text(),
+            ));
         }
         if behind > 0 {
-            row = row.child(count_badge(&format!("{behind} \u{2193}")));
+            row = row.child(count_badge(
+                &format!("{behind} \u{2193}"),
+                theme::toolbar_text(),
+            ));
         }
         Some(row)
     } else {
@@ -154,7 +177,7 @@ pub fn render_network_parts(
             let svg_el = gpui::svg()
                 .path("icons/rotate-cw.svg")
                 .size(z(SECTION_ICON_SIZE))
-                .text_color(theme::text_main());
+                .text_color(theme::toolbar_text());
             if is_in_flight {
                 div()
                     .flex_shrink_0()
@@ -178,7 +201,7 @@ pub fn render_network_parts(
             let svg_el = gpui::svg()
                 .path(svg_path)
                 .size(z(SECTION_ICON_SIZE))
-                .text_color(theme::text_main());
+                .text_color(theme::toolbar_text());
             if is_in_flight {
                 // Positive nudges the arrow down (pull, toward the repo);
                 // negative nudges it up (push, out of the repo). `bounce`
@@ -211,7 +234,7 @@ pub fn render_network_parts(
     let title_row = h_flex()
         .items_center()
         .gap(z(6.0))
-        .child(title_label(action_label));
+        .child(title_label(action_label, theme::toolbar_text()));
 
     let mut main_area = h_flex()
         .id("network-main")
@@ -227,7 +250,7 @@ pub fn render_network_parts(
                 .gap(z(2.0))
                 .overflow_hidden()
                 .child(title_row)
-                .child(description_label(&description)),
+                .child(description_label(&description, theme::toolbar_text_muted())),
         )
         .when(disabled, |style| style.opacity(0.55))
         .when(!disabled, |style| {
@@ -276,6 +299,12 @@ pub fn render_network_parts(
         gpui::transparent_black()
     };
 
+    let caret_color = if show_dropdown {
+        theme::text_muted()
+    } else {
+        theme::toolbar_text_muted()
+    };
+
     let caret_zone = div()
         .id("network-caret")
         .flex()
@@ -286,7 +315,7 @@ pub fn render_network_parts(
         .justify_center()
         .bg(caret_bg)
         .border_l_1()
-        .border_color(theme::toolbar_button_border())
+        .border_color(theme::toolbar_border())
         .child(
             Icon::new(if show_dropdown {
                 IconName::ChevronUp
@@ -294,13 +323,18 @@ pub fn render_network_parts(
                 IconName::ChevronDown
             })
             .size(z(CARET_ICON_SIZE))
-            .text_color(theme::text_muted()),
+            .text_color(caret_color),
         )
         .when(disabled, |style| style.opacity(0.55))
         .when(!disabled, |style| {
-            style
-                .cursor_pointer()
-                .hover(|style| style.bg(theme::toolbar_hover_bg()))
+            style.cursor_pointer().hover(move |style| {
+                let hover = if show_dropdown {
+                    theme::hover_bg()
+                } else {
+                    theme::toolbar_hover_bg()
+                };
+                style.bg(hover)
+            })
         });
 
     (main_area, caret_zone)
@@ -310,57 +344,57 @@ pub fn render_network_parts(
 // Reusable micro-elements
 // ---------------------------------------------------------------------------
 
-fn render_toolbar_icon(icon: ToolbarIcon) -> Div {
+fn render_toolbar_icon(icon: ToolbarIcon, color: Hsla) -> Div {
     match icon {
         ToolbarIcon::Name(name) => div().flex_shrink_0().child(
             Icon::new(name)
                 .size(z(SECTION_ICON_SIZE))
-                .text_color(theme::text_main()),
+                .text_color(color),
         ),
         ToolbarIcon::Svg(path) => div().flex_shrink_0().child(
             gpui::svg()
                 .path(path)
                 .size(z(SECTION_ICON_SIZE))
-                .text_color(theme::text_main()),
+                .text_color(color),
         ),
     }
 }
 
-fn caret_icon() -> Div {
+fn caret_icon(color: Hsla) -> Div {
     div().flex_shrink_0().child(
         Icon::new(IconName::ChevronDown)
             .size(z(CARET_ICON_SIZE))
-            .text_color(theme::text_muted()),
+            .text_color(color),
     )
 }
 
-fn description_label(text: &str) -> Div {
+fn description_label(text: &str, color: Hsla) -> Div {
     div()
         .text_size(z(theme::FONT_SIZE_SM))
-        .text_color(theme::text_muted())
+        .text_color(color)
         .overflow_x_hidden()
         .whitespace_nowrap()
         .child(text.to_string())
 }
 
-fn title_label(text: &str) -> Div {
+fn title_label(text: &str, color: Hsla) -> Div {
     div()
         .text_size(z(theme::FONT_SIZE))
-        .text_color(theme::text_main())
+        .text_color(color)
         .font_weight(FontWeight::SEMIBOLD)
         .overflow_x_hidden()
         .whitespace_nowrap()
         .child(text.to_string())
 }
 
-fn count_badge(text: &str) -> Div {
+fn count_badge(text: &str, color: Hsla) -> Div {
     div()
         .px(z(6.0))
         .py(z(2.0))
         .rounded(z(BADGE_PILL_RADIUS))
         .bg(theme::toolbar_badge_bg())
         .text_size(z(theme::FONT_SIZE_XS))
-        .text_color(theme::text_main())
+        .text_color(color)
         .font_weight(FontWeight::SEMIBOLD)
         .child(text.to_string())
 }
@@ -370,5 +404,5 @@ fn count_badge(text: &str) -> Div {
 // ---------------------------------------------------------------------------
 
 pub fn vertical_divider() -> Divider {
-    Divider::vertical().color(theme::toolbar_button_border())
+    Divider::vertical().color(theme::toolbar_border())
 }

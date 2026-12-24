@@ -85,7 +85,7 @@ fn render_tab(
         .pl(z(theme::SPACE_5))
         .pr(z(theme::SPACE_4))
         .border_r_1()
-        .border_color(theme::toolbar_button_border())
+        .border_color(theme::toolbar_border())
         .cursor_pointer()
         .group(TAB_GROUP)
         .text_size(z(theme::FONT_SIZE_BODY));
@@ -107,8 +107,11 @@ fn render_tab(
             );
     } else {
         tab = tab
-            .text_color(theme::text_muted())
-            .hover(|s| s.bg(theme::hover_bg()).text_color(theme::text_main()));
+            .text_color(theme::toolbar_text_muted())
+            .hover(|s| {
+                s.bg(theme::toolbar_hover_bg())
+                    .text_color(theme::toolbar_text())
+            });
     }
 
     tab.child(
@@ -153,8 +156,19 @@ fn render_tab(
             .items_center()
             .justify_center()
             .rounded(z(theme::CORNER_RADIUS_SM))
-            .text_color(theme::text_muted())
-            .hover(|s| s.bg(theme::surface_bg_alt()).text_color(theme::text_main()))
+            .text_color(if active {
+                theme::text_muted()
+            } else {
+                theme::toolbar_text_muted()
+            })
+            .hover(move |s| {
+                if active {
+                    s.bg(theme::surface_bg_alt()).text_color(theme::text_main())
+                } else {
+                    s.bg(theme::toolbar_hover_bg())
+                        .text_color(theme::toolbar_text())
+                }
+            })
             // Hidden until the tab is hovered, so a row of tabs is a row of
             // names rather than a row of close buttons. The active tab keeps
             // its own, since that is the one ⌘W acts on.
@@ -180,10 +194,10 @@ fn render_add_button(view: Entity<GitSparkApp>) -> gpui::Stateful<Div> {
         .items_center()
         .justify_center()
         .border_l_1()
-        .border_color(theme::toolbar_button_border())
+        .border_color(theme::toolbar_border())
         .cursor_pointer()
-        .text_color(theme::text_muted())
-        .hover(|s| s.bg(theme::hover_bg()).text_color(theme::text_main()))
+        .text_color(theme::toolbar_text_muted())
+        .hover(|s| s.bg(theme::toolbar_hover_bg()).text_color(theme::toolbar_text()))
         .child(Icon::new(IconName::Plus).size(z(13.0)))
         .on_click(move |_evt, window, cx| {
             view.update(cx, |app, cx| app.show_repo_list_for_new_tab(window, cx));
