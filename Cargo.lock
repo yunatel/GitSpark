@@ -2337,7 +2337,6 @@ dependencies = [
  "notify 8.2.0",
  "once_cell",
  "open",
- "raw-window-handle",
  "regex",
  "rfd",
  "rust-embed",
@@ -2349,7 +2348,6 @@ dependencies = [
  "toml 0.9.12+spec-1.1.0",
  "two-face",
  "ureq",
- "windows-sys 0.59.0",
 ]
 
 [[package]]

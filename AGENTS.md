@@ -175,6 +175,13 @@ and `toolbar_text_muted()` for toolbar/title-bar content instead of
 `text_main()`/`text_muted()`. The source is primer-support v4
 (`$gray-900` = `#24292e`, `$blue` = `#0366d6`).
 
+On Windows/Linux the window has a custom title strip (`src/ui/titlebar.rs`)
+with the GitHub Desktop menu bar (`File`, `Edit`, `View`, `Repository`,
+`Branch`, `Help`) and, on Windows, custom window controls. On GPUI 0.2.2 do
+not put `prevent_default` on the window-control mouse-down handler — it stops
+the native non-client button press. Settings are `File ▸ Options`; the gear in
+the commit form is reserved for GitHub Desktop's "Configure commit options".
+
 Font: `system-ui` (San Francisco on macOS), base size 12px.
 
 ## Stable ID Rule

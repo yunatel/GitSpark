@@ -517,9 +517,9 @@ pub fn selected_bg() -> Hsla {
 /// Overlays float above content that already sits on `surface_bg`, so sharing
 /// that value flattens the two together and the panel loses its edge.
 pub fn overlay_bg() -> Hsla {
-    // GitHub Desktop's --app-menu-pane-background-color: $gray-800 dark,
-    // white light.
-    pick_family(0x1c1f25, 0xffffff, 0x2f363d, 0xffffff)
+    // GitHub Desktop's popup surface is --box-alt-background-color: #2b3137
+    // dark / #f6f8fa light.
+    pick_family(0x1c1f25, 0xffffff, 0x2b3137, 0xf6f8fa)
 }
 
 // ---------------------------------------------------------------------------

@@ -459,14 +459,12 @@ state all belong to *one* repository, so the control that chooses the
 repository has to sit above the controls that read from it. Switching a tab
 visibly changes everything beneath it.
 
-Sharing the title bar rather than taking a strip below it is deliberate too.
-That band held nothing but the traffic lights and the update indicator, and a
-separate strip underneath spent another 36px saying nothing. The row is
-`TITLEBAR_HEIGHT`, inset by `TRAFFIC_LIGHT_INSET` on macOS to clear the
-lights; on platforms with no native title bar there is nothing to clear and
-the row is the strip alone. Tabs stretch to the full row height, so the active
-one's fill meets the toolbar and its accent rail sits on the window's top
-edge.
+On macOS the tabs share the window's title-bar row with the traffic lights and
+update indicator. On Windows/Linux the title strip is the GitHub Desktop-style
+menu bar (§8.4c), so the tabs get their own `TITLEBAR_HEIGHT` row directly
+below it instead of a second control inside the menu strip. Tabs stretch to
+the full row height, so the active one's fill meets the toolbar and its accent
+rail sits on the window's top edge.
 
 | Property | Value |
 |---|---|
@@ -498,7 +496,40 @@ the same working tree.
 **Keys.** `⌘T` opens the list, `⌘W` closes the active tab, `⌃Tab` /
 `⌃⇧Tab` and `⌘⇧]` / `⌘⇧[` cycle. **Not** `⌘1`–`⌘9`: those already switch
 between Changes and History, which is a far more frequent move than switching
-repository.
+repository. On Windows/Linux the primary modifier is `Ctrl` (not `Win`), so
+the menu hints read `Ctrl+T`, `Ctrl+W`, etc.
+
+### 8.4c Window chrome and menu bar — `ui::titlebar`
+
+Windows and Linux use a client-side title strip (28px, GitHub Desktop's
+`--win32-title-bar-height`) holding `File`, `Edit`, `View`, `Repository`,
+`Branch`, `Help`, the drag region, the update indicator and — on Windows —
+the minimize / maximize-restore / close buttons. macOS keeps its system menu
+bar and traffic lights and does not mount this row.
+
+- The menus are built from the same `App::set_menus` definitions macOS uses.
+  The Windows/Linux top level starts at `File` and has no `GitSpark` app menu;
+  `About` and `Check for Updates` live under `Help`, and `Settings` is
+  `File ▸ Options` as in GitHub Desktop. The Edit items synthesize the
+  platform keystroke the focused field already handles.
+- Menu enablement (`MenuAvailability`) changes with repository state, so the
+  menu bar is rebuilt when that state changes rather than caching the first
+  frame's enablement.
+- The strip uses `titlebar_bg()` / `toolbar_text()`. In the GitHub Desktop
+  family it stays dark in both appearance arms; the Zed family follows
+  Light/Dark. Popup menus use the synced `gpui_component` popover tokens
+  (§13.1).
+- Window controls: 45px × bar height, `WindowControlArea::{Min,Max,Close}`,
+  close hover uses `danger()`. Do **not** add `prevent_default` to their
+  mouse-down handler on GPUI 0.2.2: it suppresses the native non-client
+  button press and the controls silently stop working.
+- The repository-tab strip sits in the row below (or in the title row on
+  macOS), never inside the menu strip.
+
+The gear in the commit form is GitHub Desktop's "Configure commit options"
+button, not Settings. Global settings are reached through `File ▸ Options`
+(macOS: the app menu). Until commit options are ported the gear is omitted
+rather than wired to the wrong panel.
 
 ### 8.5 Tag — `kit::tag`
 
@@ -814,11 +845,10 @@ Two GitHub Desktop behaviours are easy to miss:
   to drift from the source (`diff_hover_bg` light, `diff_selected_fg` dark,
   `line_num_color`, `diff_hunk_fg`) are family-aware so the Zed arm keeps what
   it shipped with.
-- **The window frame is part of the palette on Windows.** GPUI gives the window
-  a native title bar, and DWM paints it from the OS theme; `src/window_chrome.rs`
-  asks DWM for the immersive dark frame when the app's title bar is dark
-  (`titlebar_bg()`), so the frame no longer stays light above a dark GitHub
-  Desktop header. Away from Windows this is a no-op.
+- **The window frame is part of the palette on Windows.** There is no native
+  title bar there any more: the menu strip in §8.4c *is* the title bar, so it
+  takes `titlebar_bg()` / `toolbar_text()` directly and follows the same
+  palette rules as the rest of the chrome.
 
 ---
 
