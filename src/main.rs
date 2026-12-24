@@ -599,6 +599,9 @@ fn main() {
     ui::theme::set_appearance(ui::theme::Appearance::from_str(
         settings.appearance.as_deref().unwrap_or("dark"),
     ));
+    ui::theme::set_theme_family(ui::theme::ThemeFamily::from_str(
+        settings.theme_family.as_deref().unwrap_or("zed"),
+    ));
 
     let app = Application::new().with_assets(assets::CombinedAssets);
 

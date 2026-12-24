@@ -2947,6 +2947,22 @@ impl GitSparkApp {
         cx.notify();
     }
 
+    /// Apply a theme family, persist it, and repaint immediately.
+    ///
+    /// The family only selects which palette the existing appearance resolves
+    /// through, so unlike [`Self::set_appearance`] it does not need to tell
+    /// gpui-component about a light/dark change.
+    pub fn set_theme_family(
+        &mut self,
+        family: theme::ThemeFamily,
+        cx: &mut Context<Self>,
+    ) {
+        theme::set_theme_family(family);
+        self.settings.theme_family = Some(family.as_str().to_string());
+        self.persist_settings();
+        cx.notify();
+    }
+
     // ------------------------------------------------------------------
     // Snapshot adoption
     // ------------------------------------------------------------------

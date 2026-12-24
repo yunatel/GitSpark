@@ -211,11 +211,12 @@ impl Render for GitSparkApp {
                 },
             );
 
-            // The row and the toolbar below it share `panel_bg`, so without a
-            // rule they read as one tall undifferentiated strip.
-            row.bg(theme::panel_bg())
+            // The row and the toolbar below it share `toolbar_bg` (panel_bg in
+            // Zed; GitHub Desktop's darker toolbar surface in its family), so
+            // without a rule they read as one tall undifferentiated strip.
+            row.bg(theme::toolbar_bg())
                 .border_b_1()
-                .border_color(theme::border())
+                .border_color(theme::titlebar_border())
         };
 
         let mut root = v_flex()
@@ -1304,7 +1305,7 @@ impl GitSparkApp {
             .py(theme::z(theme::SPACE_2))
             .bg(theme::toolbar_bg())
             .border_b_1()
-            .border_color(theme::toolbar_button_border())
+            .border_color(theme::toolbar_border())
             .child(repo_section);
 
         // --- Right: worktree + branch + network ---
@@ -1392,7 +1393,7 @@ impl GitSparkApp {
             .py(theme::z(theme::SPACE_2))
             .bg(theme::toolbar_bg())
             .border_b_1()
-            .border_color(theme::toolbar_button_border())
+            .border_color(theme::toolbar_border())
             .child(branch_section)
             .child(toolbar::vertical_divider())
             .child(

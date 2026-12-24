@@ -404,6 +404,10 @@ pub struct AppSettings {
     /// the OS at startup by `ui::theme::resolve`.
     #[serde(default)]
     pub appearance: Option<String>,
+    /// Theme family: "zed" (the app's original One Dark / One Light palettes)
+    /// or "github-desktop". Orthogonal to `appearance`.
+    #[serde(default)]
+    pub theme_family: Option<String>,
     /// Repositories open as tabs, in strip order.
     ///
     /// Distinct from `recent_repos`, which is a history of everything ever
@@ -436,6 +440,7 @@ impl Default for AppSettings {
             window_size: WindowSize::default(),
             default_branch: None,
             appearance: None,
+            theme_family: None,
             open_repos: Vec::new(),
             active_repo: None,
             tab_size: None,
