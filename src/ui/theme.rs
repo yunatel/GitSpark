@@ -232,10 +232,10 @@ pub fn bg() -> Hsla {
 }
 
 pub fn panel_bg() -> Hsla {
-    // chrome: sidebar, dialogs, status bar. GitHub Desktop's
-    // --box-background-color is darken($gray-900, 3%) in dark and white in
-    // light.
-    pick_family(0x15171b, 0xf2f2f3, 0x1d2125, 0xffffff)
+    // chrome: sidebar, dialogs, status bar. GitHub Desktop's dialogs and
+    // sidebar use --background-color, not --box-background-color; that
+    // distinction is why the sidebar should match `bg()` in that family.
+    pick_family(0x15171b, 0xf2f2f3, 0x24292e, 0xffffff)
 }
 
 pub fn surface_bg() -> Hsla {
@@ -251,9 +251,10 @@ pub fn surface_bg_alt() -> Hsla {
 }
 
 pub fn surface_bg_muted() -> Hsla {
-    // recessed: GitHub Desktop's --box-alt-background-color in light, and the
-    // darker box background in dark.
-    pick_family(0x0a0c0f, 0xf7f7f8, 0x1d2125, 0xf6f8fa)
+    // recessed. GitHub Desktop's --box-alt-background-color: #2b3137 dark /
+    // #f6f8fa light. This is the fill behind the changes-list header, the
+    // commit form, and other alternate panels.
+    pick_family(0x0a0c0f, 0xf7f7f8, 0x2b3137, 0xf6f8fa)
 }
 
 // Borders
@@ -662,9 +663,66 @@ pub fn toolbar_border() -> Hsla {
 /// hairline border so this row stays unchanged there.
 pub fn titlebar_border() -> Hsla {
     if is_github_desktop() {
-        pick(0x141414, 0x24292e)
+        // GitHub Desktop's Windows title bar has a 1px black bottom rule.
+        pick(0x000000, 0x000000)
     } else {
         border()
+    }
+}
+
+/// The window title-bar surface.
+///
+/// GitHub Desktop keeps its title bar at `$gray-900` (#24292e) in **both**
+/// arms; only the toolbar beneath it changes shade. Zed's title bar is its
+/// normal chrome surface.
+pub fn titlebar_bg() -> Hsla {
+    if is_github_desktop() {
+        pick(0x24292e, 0x24292e)
+    } else {
+        panel_bg()
+    }
+}
+
+/// Sidebar body. GitHub Desktop lets the sidebar inherit
+/// `--background-color` instead of painting it with the box surface.
+pub fn sidebar_bg() -> Hsla {
+    if is_github_desktop() {
+        bg()
+    } else {
+        panel_bg()
+    }
+}
+
+/// A header row inside the sidebar (`Changes list`, `Select branch…`).
+pub fn sidebar_header_bg() -> Hsla {
+    if is_github_desktop() {
+        // --box-alt-background-color.
+        pick(0x2b3137, 0xf6f8fa)
+    } else {
+        surface_bg()
+    }
+}
+
+/// The commit-message form at the bottom of the sidebar.
+pub fn commit_form_bg() -> Hsla {
+    if is_github_desktop() {
+        // --box-alt-background-color.
+        pick(0x2b3137, 0xf6f8fa)
+    } else {
+        panel_bg()
+    }
+}
+
+/// Text-entry surface inside a form or filter bar.
+///
+/// GitHub Desktop's `.fancy-text-box-component` uses
+/// `--box-background-color`, which is darker than the surrounding
+/// `--background-color` in its dark arm and white in its light arm.
+pub fn input_bg() -> Hsla {
+    if is_github_desktop() {
+        pick(0x1d2125, 0xffffff)
+    } else {
+        bg()
     }
 }
 

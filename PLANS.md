@@ -40,7 +40,7 @@ Next steps:
 
 ## 2. Add themes that match GitHub Desktop
 
-**Status:** Implemented — pending visual verification
+**Status:** Implemented and under visual refinement (`feat/github-desktop-theme`)
 
 GitHub Desktop itself ships **Light**, **Dark**, and **System** (following the
 OS); its palettes come from `app/styles/_variables.scss` (light) and
@@ -63,9 +63,18 @@ Implemented:
 - `design.md` §13.1 and `AGENTS.md` document the mapping; `CHANGELOG.md`
   records the change.
 
-Still to do: build and verify both families and all three appearance values
-visually in the native app (no Rust toolchain on the Windows host used for
-this change).
+Visual pass against the installed GitHub Desktop 4.0.1 (dark and light) found
+and fixed a second surface-mapping mistake: GitHub Desktop's sidebar, dialogs,
+changes headers, commit form and inputs are not all `--box-background-color`.
+The sidebar/dialog surface is `--background-color`, the changes header and
+commit form are `--box-alt-background-color`, and inputs are
+`--box-background-color`; the tokens now distinguish those. The native Windows
+title bar also follows the palette now (DWM immersive dark frame), which is
+what made it stay white above a dark app.
+
+Still to do: compare both families and all three appearance values side by side
+with GitHub Desktop after the next build, especially the toolbar/title-bar
+composition in the light theme.
 
 ## 3. Fetch Origin button state for a new local branch
 

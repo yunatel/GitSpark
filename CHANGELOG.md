@@ -11,6 +11,20 @@
   syntax colors, and the exact diff/list variables. The default stays the
   existing Zed One family, so current users see no change until they switch.
 
+### Fixed
+
+- **GitHub Desktop's surface mapping had the wrong variables.** Its sidebar
+  and dialogs use `--background-color`, while its changes header, commit form
+  and alternate panels use `--box-alt-background-color`; they had been mapped
+  to `--box-background-color` and `--secondary-button-background`, making the
+  light theme's sidebar and commit area the wrong shade and the dark theme's
+  panels one step too light. Text inputs now use GitHub Desktop's
+  `--box-background-color` as well.
+- **The native Windows title bar stayed light above a dark app.** DWM now gets
+  the immersive dark frame whenever the selected palette's title bar is dark,
+  so the frame follows the GitHub Desktop header and, in the Zed family,
+  follows the Light / Dark setting.
+
 ## [0.9.1] - 2026-08-23
 
 ### Added

@@ -782,14 +782,20 @@ The GitHub Desktop arm is transcribed from
 | Token | Zed One dark / light | GitHub Desktop dark / light |
 |---|---|---|
 | `bg()` | `#0e1013` / `#ffffff` | `#24292e` / `#ffffff` |
-| `panel_bg()` | `#15171b` / `#f2f2f3` | `#1d2125` / `#ffffff` |
+| `panel_bg()` | `#15171b` / `#f2f2f3` | `#24292e` / `#ffffff` |
 | `surface_bg()` | `#1a1d22` / `#eaeaeb` | `#2f363d` / `#f6f8fa` |
+| `surface_bg_muted()` | `#0a0c0f` / `#f7f7f8` | `#2b3137` / `#f6f8fa` |
 | `border()` | `#2a2f37` / `#c9c9ca` | `#141414` / `#e1e4e8` |
 | `text_main()` | `#d3d7de` / `#383a41` | `#f6f8fa` / `#24292e` |
 | `text_muted()` | `#868d99` / `#6b6d76` | `#959da5` / `#6a737d` |
 | `accent()` | `#74ade8` / `#4257c9` | `#0366d6` / `#0366d6` |
 | `hover_bg()` | `#22262d` / `#e6e6e8` | `#2f363d` / `#f6f8fa` |
 | `selected_bg()` | `#2b3039` / `#d8deef` | `#444d56` / `#ebeef1` |
+| `titlebar_bg()` | = `panel_bg()` | `#24292e` / `#24292e` |
+| `sidebar_bg()` | = `panel_bg()` | = `bg()` |
+| `sidebar_header_bg()` | = `surface_bg()` | `#2b3137` / `#f6f8fa` |
+| `commit_form_bg()` | = `panel_bg()` | `#2b3137` / `#f6f8fa` |
+| `input_bg()` | = `bg()` | `#1d2125` / `#ffffff` |
 | `toolbar_bg()` | = `panel_bg()` | `#1d2125` / `#24292e` |
 | `toolbar_text()` | = `text_main()` | `#f6f8fa` / `#ffffff` |
 | `syntax_keyword()` | `#b477cf` / `#a626a4` | `#f97583` / `#d73a49` |
@@ -808,6 +814,11 @@ Two GitHub Desktop behaviours are easy to miss:
   to drift from the source (`diff_hover_bg` light, `diff_selected_fg` dark,
   `line_num_color`, `diff_hunk_fg`) are family-aware so the Zed arm keeps what
   it shipped with.
+- **The window frame is part of the palette on Windows.** GPUI gives the window
+  a native title bar, and DWM paints it from the OS theme; `src/window_chrome.rs`
+  asks DWM for the immersive dark frame when the app's title bar is dark
+  (`titlebar_bg()`), so the frame no longer stays light above a dark GitHub
+  Desktop header. Away from Windows this is a no-op.
 
 ---
 

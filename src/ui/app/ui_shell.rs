@@ -3,6 +3,10 @@ use super::*;
 
 impl Render for GitSparkApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Keep the native frame in step with the palette; a no-op once it has
+        // been applied.
+        crate::window_chrome::apply(window);
+
         // Capture window bounds and persist when they change.
         // Skip the first 10 renders to let GPUI settle the window position.
         self.render_count = self.render_count.saturating_add(1);
@@ -211,10 +215,10 @@ impl Render for GitSparkApp {
                 },
             );
 
-            // The row and the toolbar below it share `toolbar_bg` (panel_bg in
-            // Zed; GitHub Desktop's darker toolbar surface in its family), so
-            // without a rule they read as one tall undifferentiated strip.
-            row.bg(theme::toolbar_bg())
+            // GitHub Desktop's title bar is $gray-900 in both arms while the
+            // toolbar below it changes shade; Zed keeps both on the chrome
+            // surface. The row uses its own token for that reason.
+            row.bg(theme::titlebar_bg())
                 .border_b_1()
                 .border_color(theme::titlebar_border())
         };
@@ -3102,7 +3106,7 @@ impl GitSparkApp {
                 .id(SharedString::from(id.to_string()))
                 .w_full()
                 .h(px(80.0))
-                .bg(theme::bg())
+                .bg(theme::input_bg())
                 .border_1()
                 .border_color(border)
                 .rounded_t(theme::z(theme::CORNER_RADIUS))
@@ -3124,7 +3128,7 @@ impl GitSparkApp {
                 .h(px(25.0))
                 .flex()
                 .items_center()
-                .bg(theme::bg())
+                .bg(theme::input_bg())
                 .border_1()
                 .border_color(border)
                 .px(px(8.0))
@@ -3389,7 +3393,7 @@ impl GitSparkApp {
             .w_full()
             .border_t_1()
             .border_color(theme::toolbar_button_border())
-            .bg(theme::panel_bg())
+            .bg(theme::commit_form_bg())
             .p(px(10.0))
             .gap(px(10.0))
             .child(
