@@ -6,6 +6,7 @@ mod assets;
 mod git;
 mod gitoxide;
 mod models;
+mod repo_path;
 mod storage;
 mod ui;
 mod update;
