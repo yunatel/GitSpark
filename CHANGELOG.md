@@ -28,6 +28,10 @@
   arrived after the newest one had finished was accepted, repointed the active
   tab at the old repository and let the duplicate-tab cleanup remove the real
   tab.
+- **Tab switching no longer stalls the UI.** Every switch used to canonicalise
+  the recent-repository list and write settings synchronously on the UI thread,
+  then spawn a git process; now persistence is debounced off-thread and a burst
+  of switches coalesces to one load, starting after the switch has rendered.
 - **Restored tabs could sit on "Loading repository..." forever.** Windows
   persisted repository paths in the verbatim `\\?\C:\…` form, while git/gix
   resolves the same repository as `C:\…`; the finished load was then dropped as

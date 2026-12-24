@@ -541,7 +541,15 @@ impl GitSparkApp {
         let tx = self.event_tx.clone();
         let git = GitClient::new();
         let requested = path.clone();
+        let load_token = self.repo_load_generation.fetch_add(1, Ordering::SeqCst) + 1;
+        let load_generation = Arc::clone(&self.repo_load_generation);
         thread::spawn(move || {
+            // Let rapid tab switching settle before starting git. The last
+            // switch invalidates this token, so only that repository loads.
+            thread::sleep(REPO_LOAD_DEBOUNCE);
+            if load_generation.load(Ordering::SeqCst) != load_token {
+                return;
+            }
             let res = git.open_repo(path).map_err(|e| format!("{e:#}"));
             let _ = tx.send(AppEvent::RepoLoaded(requested, res));
         });
@@ -2905,16 +2913,19 @@ impl GitSparkApp {
 
     fn add_recent_repo(&mut self, path: PathBuf) {
         push_recent_repo(&mut self.settings, path);
-        self.persist_settings();
+        // This runs on every tab switch; let the debounced writer do the TOML
+        // serialization and path canonicalisation off the UI thread.
+        self.queue_settings_write();
     }
 
     /// Hand the current settings to the background writer.
     ///
-    /// Used by the render path only. Explicit user actions keep calling
-    /// [`Self::persist_settings`], which is synchronous so a failure can be
-    /// reported rather than silently swallowed.
-    pub(crate) fn queue_window_size_write(&self) {
-        if let Some(tx) = self.window_size_tx.as_ref() {
+    /// Used by the render path and by tab switching, where blocking the UI on
+    /// canonicalising paths and writing TOML would make a switch feel sluggish.
+    /// Explicit user actions keep calling [`Self::persist_settings`], which is
+    /// synchronous so a failure can be reported rather than silently swallowed.
+    pub(crate) fn queue_settings_write(&self) {
+        if let Some(tx) = self.settings_tx.as_ref() {
             let _ = tx.send(self.settings.clone());
         }
     }
