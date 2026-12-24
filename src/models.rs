@@ -174,6 +174,21 @@ pub struct RepoSnapshot {
     pub tags: Vec<String>,
     #[allow(dead_code)]
     pub stash_count: usize,
+    /// Repository metadata gathered on the loader thread along with the rest
+    /// of the snapshot. Reading git config, the in-progress operation, the
+    /// stash file list and `.gitignore` used to run as a dozen git processes
+    /// on the UI thread every time a snapshot landed — which made a tab switch
+    /// visibly freeze.
+    pub global_identity: GitIdentity,
+    pub identity: GitIdentity,
+    pub local_identity: GitIdentity,
+    pub ignored_files_text: String,
+    pub operation: Option<GitOperationState>,
+    pub stash_files: Vec<ChangeEntry>,
+    pub remote_url: String,
+    /// Non-fatal metadata read failures, shown as the app's error message by
+    /// the snapshot adopter (the old UI-thread loaders reported them there).
+    pub meta_errors: Vec<String>,
 }
 
 #[cfg(test)]

@@ -32,6 +32,10 @@
   the recent-repository list and write settings synchronously on the UI thread,
   then spawn a git process; now persistence is debounced off-thread and a burst
   of switches coalesces to one load, starting after the switch has rendered.
+  Snapshot adoption also used to read identity (a dozen `git config` processes),
+  the in-progress operation, the stash file list and `.gitignore` on the UI
+  thread every time a load or refresh landed; that metadata is now gathered by
+  the loader thread with the snapshot.
 - **Restored tabs could sit on "Loading repository..." forever.** Windows
   persisted repository paths in the verbatim `\\?\C:\…` form, while git/gix
   resolves the same repository as `C:\…`; the finished load was then dropped as

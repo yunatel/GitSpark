@@ -3032,16 +3032,12 @@ impl GitSparkApp {
                     .iter()
                     .any(|branch| branch.name == comparison.target_branch)
         });
-        self.repo.operation = self
-            .git
-            .operation_state(&snapshot.repo.path)
-            .unwrap_or(None)
-            .map(|mut operation| {
-                if operation.target_branch.is_none() {
-                    operation.target_branch = previous_operation_target;
-                }
-                operation
-            });
+        self.repo.operation = snapshot.operation.clone().map(|mut operation| {
+            if operation.target_branch.is_none() {
+                operation.target_branch = previous_operation_target;
+            }
+            operation
+        });
         // Keep the file the user is looking at selected across a refresh
         // that leaves it in the list — jumping to the first change on every
         // watcher tick snapped the diff view back to the top of an unrelated
@@ -3063,16 +3059,47 @@ impl GitSparkApp {
             .find(|branch| !branch.is_current && !branch.is_remote)
             .map(|branch| branch.name.clone())
             .unwrap_or_default();
-        self.load_identity(&snapshot.repo.path);
-        self.load_remote_settings(&snapshot.repo.path);
-        self.load_ignored_files_settings(&snapshot.repo.path);
+        // Identity, remote, .gitignore, operation and stash metadata were all
+        // gathered by the loader thread with the snapshot. Applying them here
+        // is just moving values; no git process runs on the UI thread.
+        let mut identity = snapshot.identity.clone();
+        if identity.default_branch.is_none() {
+            identity.default_branch = self.settings.default_branch.clone();
+        }
+        self.repo.identity = identity;
+        let mut local_identity = snapshot.local_identity.clone();
+        if local_identity.default_branch.is_none() {
+            local_identity.default_branch = self.settings.default_branch.clone();
+        }
+        self.repo.use_local_identity = !local_identity.user_name.trim().is_empty()
+            || !local_identity.user_email.trim().is_empty();
+        self.repo.local_identity = local_identity;
+        let mut global_identity = snapshot.global_identity.clone();
+        if global_identity.default_branch.is_none() {
+            global_identity.default_branch = self.settings.default_branch.clone();
+        }
+        self.repo.global_identity = global_identity;
+        if let Some(name) = snapshot.repo.remote_name.clone() {
+            self.repo.remote_name = Some(name);
+            self.repo.remote_url = snapshot.remote_url.clone();
+            self.settings_modal.remote_url_cursor = self.repo.remote_url.len();
+            self.settings_modal.remote_url_selection = None;
+        } else {
+            self.repo.remote_name = None;
+            self.repo.remote_url.clear();
+            self.settings_modal.remote_url_cursor = 0;
+            self.settings_modal.remote_url_selection = None;
+        }
+        self.repo.ignored_files_text = snapshot.ignored_files_text.clone();
+        self.settings_modal.ignored_files_cursor = self.repo.ignored_files_text.len();
+        self.settings_modal.ignored_files_selection = None;
+        if let Some(error) = snapshot.meta_errors.last() {
+            self.messages.error_message = error.clone();
+        }
         self.ensure_repo_watch(&snapshot.repo.path);
         self.repo.has_stash = has_stash;
         if has_stash {
-            self.repo.stash_files = self
-                .git
-                .latest_stash_files(&snapshot.repo.path)
-                .unwrap_or_default();
+            self.repo.stash_files = snapshot.stash_files.clone();
         } else {
             self.repo.stash_files.clear();
             // The stash the user was looking at is gone — restored or
