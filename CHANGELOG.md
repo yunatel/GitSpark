@@ -22,6 +22,13 @@
 
 ### Fixed
 
+- **Restored tabs could sit on "Loading repository..." forever.** Windows
+  persisted repository paths in the verbatim `\\?\C:\…` form, while git/gix
+  resolves the same repository as `C:\…`; the finished load was then dropped as
+  stale and the pending flag never cleared. Repository paths are now normalised
+  through one helper before comparison, storage strips the verbatim prefix,
+  failed loads clear the pending state, and `File ▸ Add Local Repository…` adds
+  a tab instead of silently replacing the active one.
 - **GitHub Desktop's surface mapping had the wrong variables.** Its sidebar
   and dialogs use `--background-color`, while its changes header, commit form
   and alternate panels use `--box-alt-background-color`; they had been mapped

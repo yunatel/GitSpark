@@ -22,13 +22,15 @@ impl GitSparkApp {
                     self.messages.error_message.clear();
                 }
                 AppEvent::RepoLoaded(Err(err)) => {
+                    self.pending_repo_load = None;
+                    self.messages.status_message = "Repository not loaded.".to_string();
                     self.messages.error_message = format!("Failed to open repository: {err:#}");
                 }
                 AppEvent::RepoRefreshed(path, Ok(snapshot), reason) => {
                     let should_apply = self
                         .repo_path()
                         .map(PathBuf::from)
-                        .map(|current_path| current_path == path)
+                        .map(|current_path| crate::repo_path::same_path(&current_path, &path))
                         .unwrap_or(false);
                     if !should_apply {
                         continue;
@@ -43,7 +45,7 @@ impl GitSparkApp {
                     let should_apply = self
                         .repo_path()
                         .map(PathBuf::from)
-                        .map(|current_path| current_path == path)
+                        .map(|current_path| crate::repo_path::same_path(&current_path, &path))
                         .unwrap_or(false);
                     if !should_apply {
                         continue;
@@ -394,7 +396,10 @@ impl GitSparkApp {
 
     pub(crate) fn open_repo_dialog(&mut self, cx: &mut Context<Self>) {
         if let Some(path) = FileDialog::new().pick_folder() {
-            self.open_repo_with_notify(path, cx);
+            // Adding a repository is a new tab, the same as picking one from
+            // the `+` list. Loading into the active tab would silently replace
+            // whichever repository was already open there.
+            self.open_repo_in_tab(path, cx);
         }
     }
 
@@ -516,6 +521,9 @@ impl GitSparkApp {
     }
 
     pub(crate) fn open_repo(&mut self, path: PathBuf) {
+        // Every request is stored in the normal form; git/gix answers in that
+        // form too, so the load result is not discarded as stale.
+        let path = crate::repo_path::simplified(&path);
         self.pending_repo_load = Some(path.clone());
         self.messages.status_message = "Loading repository...".to_string();
         self.messages.error_message.clear();
