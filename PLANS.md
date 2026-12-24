@@ -3,6 +3,27 @@
 Working list of follow-ups agreed with the user. Not a release changelog —
 items move here until they are implemented, then they land in `CHANGELOG.md`.
 
+## Workflow
+
+- `master` is the stable line of the fork. **Do not push directly to it.**
+- Do work in feature branches (`feat/...`, `fix/...`) and push them to `origin`
+  (the `yunatel/GitSpark` fork).
+- Changes reach `master` through a pull request from a feature branch.
+- Before opening or merging a PR, refresh the branch with upstream:
+  ```powershell
+  git fetch upstream
+  git merge upstream/master
+  ```
+- To update fork `master` itself from upstream without extra features:
+  ```powershell
+  git fetch upstream
+  git switch master
+  git merge --ff-only upstream/master
+  git push origin master
+  ```
+- The GitHub Desktop theme is being developed on
+  `feat/github-desktop-theme`.
+
 ## 1. Crash when adding a repository
 
 **Status:** Open — not reproduced yet
