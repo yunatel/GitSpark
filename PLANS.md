@@ -68,15 +68,44 @@ and fixed a second surface-mapping mistake: GitHub Desktop's sidebar, dialogs,
 changes headers, commit form and inputs are not all `--box-background-color`.
 The sidebar/dialog surface is `--background-color`, the changes header and
 commit form are `--box-alt-background-color`, and inputs are
-`--box-background-color`; the tokens now distinguish those. The native Windows
-title bar also follows the palette now (DWM immersive dark frame), which is
-what made it stay white above a dark app.
+`--box-background-color`; the tokens now distinguish those. Windows now draws
+its own title strip instead of the native one (see item 3), so the pale system
+frame that did not follow the app is gone.
 
 Still to do: compare both families and all three appearance values side by side
 with GitHub Desktop after the next build, especially the toolbar/title-bar
 composition in the light theme.
 
-## 3. Fetch Origin button state for a new local branch
+## 3. GitHub Desktop-style menu bar in the window chrome
+
+**Status:** Implemented on `feat/github-desktop-theme` — visual refinement ongoing
+
+Windows and Linux now draw the GitHub Desktop menu strip (`File`, `Edit`,
+`View`, `Repository`, `Branch`, `Help`) as the top row of the client area.
+On Windows the native title bar is gone and custom minimize / maximize-restore
+/ close buttons live at the right end of that strip; repository tabs moved to
+their own row below. Settings moved to `File ▸ Options` (macOS keeps its app
+menu), and Windows/Linux primary shortcuts now use `Ctrl` instead of `Win`.
+
+Remaining polish:
+- decide how much of GitHub Desktop's menu layout to mirror item by item
+  (e.g. `Find` in Edit, `Worktrees` in View);
+- keyboard navigation of the top-level menu bar (Alt/arrows);
+- check Windows snap/taskbar behaviour of the frameless window;
+- decide whether Linux should also use client-side window controls (currently
+  it keeps the window manager's frame and only adds the menu row).
+
+## 4. Configure commit options (the gear in the commit form)
+
+**Status:** Open
+
+GitHub Desktop's gear button in the commit form opens a commit-options
+popover; GitSpark's gear used to open Global Settings instead, which is the
+wrong action. Settings now live in `File ▸ Options`; the gear is temporarily
+omitted. Next: port GitHub Desktop's "Configure commit options" popover and
+put the gear back there.
+
+## 5. Fetch Origin button state for a new local branch
 
 **Status:** Open
 

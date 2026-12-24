@@ -10,6 +10,15 @@
   own palettes — `$gray-900` surfaces, the dark toolbar in light mode, its
   syntax colors, and the exact diff/list variables. The default stays the
   existing Zed One family, so current users see no change until they switch.
+- **An in-window GitHub Desktop-style menu bar on Windows and Linux.** The
+  title strip now holds `File`, `Edit`, `View`, `Repository`, `Branch` and
+  `Help`; on Windows it replaces the native window title bar and adds custom
+  minimize / maximize-restore / close buttons. Repository tabs moved to their
+  own row directly beneath it. `Settings` is now `File ▸ Options` on those
+  platforms (macOS keeps its app menu), the Edit items replay the platform
+  edit shortcut, and the commit-form gear no longer opens global settings —
+  it is reserved for GitHub Desktop's "Configure commit options" button.
+  Windows/Linux primary shortcuts now use `Ctrl` rather than `Win`.
 
 ### Fixed
 
@@ -20,11 +29,6 @@
   light theme's sidebar and commit area the wrong shade and the dark theme's
   panels one step too light. Text inputs now use GitHub Desktop's
   `--box-background-color` as well.
-- **The native Windows title bar stayed light above a dark app.** DWM now gets
-  the immersive dark frame whenever the selected palette's title bar is dark,
-  so the frame follows the GitHub Desktop header and, in the Zed family,
-  follows the Light / Dark setting.
-
 ## [0.9.1] - 2026-08-23
 
 ### Added

@@ -2944,6 +2944,7 @@ impl GitSparkApp {
             window,
             cx,
         );
+        crate::ui::component_theme::sync(cx);
         cx.notify();
     }
 
@@ -2960,6 +2961,7 @@ impl GitSparkApp {
         theme::set_theme_family(family);
         self.settings.theme_family = Some(family.as_str().to_string());
         self.persist_settings();
+        crate::ui::component_theme::sync(cx);
         cx.notify();
     }
 

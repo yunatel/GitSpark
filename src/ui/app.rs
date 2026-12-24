@@ -310,6 +310,10 @@ pub struct GitSparkApp {
     window_size_tx: Option<mpsc::Sender<AppSettings>>,
     pending_summary_focus: bool,
     _automation: Option<automation::AutomationHandle>,
+    /// The in-window menu bar used on Windows/Linux. Rebuilt only when the
+    /// enabled/disabled menu state changes; macOS keeps the system menu bar.
+    pub(crate) menu_bar: Option<Entity<crate::ui::titlebar::MenuBar>>,
+    pub(crate) menu_bar_availability: Option<crate::MenuAvailability>,
 }
 
 /// Debounce before writing window bounds to disk.
@@ -426,6 +430,8 @@ impl GitSparkApp {
             window_size_tx,
             pending_summary_focus: false,
             _automation: automation,
+            menu_bar: None,
+            menu_bar_availability: None,
         };
 
         // Register zoom actions at the window level so they work regardless of focus
