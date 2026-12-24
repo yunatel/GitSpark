@@ -22,6 +22,12 @@
 
 ### Fixed
 
+- **Switching tabs while a repository was loading could close another tab.**
+  A load result now carries the path it was requested for; only the result
+  matching the still-pending request is adopted. Previously an older load that
+  arrived after the newest one had finished was accepted, repointed the active
+  tab at the old repository and let the duplicate-tab cleanup remove the real
+  tab.
 - **Restored tabs could sit on "Loading repository..." forever.** Windows
   persisted repository paths in the verbatim `\\?\C:\…` form, while git/gix
   resolves the same repository as `C:\…`; the finished load was then dropped as

@@ -68,7 +68,10 @@ pub(crate) enum RepoRefreshReason {
 }
 
 pub(crate) enum AppEvent {
-    RepoLoaded(Result<RepoSnapshot, String>),
+    /// (the repository path that was requested, the result). The path makes
+    /// a load answerable only to the request it was started for, even when
+    /// several tabs were switched through while it was in flight.
+    RepoLoaded(PathBuf, Result<RepoSnapshot, String>),
     RepoRefreshed(PathBuf, Result<RepoSnapshot, String>, RepoRefreshReason),
     BranchSwitched(Result<RepoSnapshot, String>, String),
     BranchMerged(Result<RepoSnapshot, String>, String),

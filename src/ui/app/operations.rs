@@ -8,23 +8,45 @@ impl GitSparkApp {
         while let Ok(event) = self.event_rx.try_recv() {
             had_events = true;
             match event {
-                AppEvent::RepoLoaded(Ok(snapshot)) => {
-                    // Only adopt the load we are still waiting for. Loads run
-                    // on a worker thread, so switching tabs quickly can land
-                    // the previous repository's snapshot here — and adopting
-                    // it would repoint the active tab at the wrong repository.
-                    if !self.load_is_current(&snapshot) {
+                AppEvent::RepoLoaded(requested, result) => {
+                    // Loads run on a worker thread. Switching tabs while one
+                    // is in flight leaves older results in the channel; only
+                    // the result for the request we are still waiting on may
+                    // be adopted. Accepting a stale result would point the
+                    // active tab at the previous repository, and the tab
+                    // de-duplication that follows would then close one of the
+                    // real tabs.
+                    let is_current = self.pending_repo_load.as_ref().is_some_and(|pending| {
+                        crate::repo_path::same_path(pending, &requested)
+                    });
+                    if !is_current {
                         continue;
                     }
                     self.pending_repo_load = None;
-                    self.adopt_snapshot(snapshot);
-                    self.messages.status_message = "Repository loaded.".to_string();
-                    self.messages.error_message.clear();
-                }
-                AppEvent::RepoLoaded(Err(err)) => {
-                    self.pending_repo_load = None;
-                    self.messages.status_message = "Repository not loaded.".to_string();
-                    self.messages.error_message = format!("Failed to open repository: {err:#}");
+                    match result {
+                        Ok(snapshot) => {
+                            if !crate::ui::repo_tabs::load_matches_request(
+                                &requested,
+                                &snapshot.repo.path,
+                            ) {
+                                self.messages.status_message =
+                                    "Repository not loaded.".to_string();
+                                self.messages.error_message = format!(
+                                    "Repository load resolved to a different path: {}",
+                                    snapshot.repo.path.display()
+                                );
+                                continue;
+                            }
+                            self.adopt_snapshot(snapshot);
+                            self.messages.status_message = "Repository loaded.".to_string();
+                            self.messages.error_message.clear();
+                        }
+                        Err(err) => {
+                            self.messages.status_message = "Repository not loaded.".to_string();
+                            self.messages.error_message =
+                                format!("Failed to open repository: {err:#}");
+                        }
+                    }
                 }
                 AppEvent::RepoRefreshed(path, Ok(snapshot), reason) => {
                     let should_apply = self
@@ -506,20 +528,6 @@ impl GitSparkApp {
         cx.notify();
     }
 
-    /// Whether a finished load is the one currently being waited on.
-    ///
-    /// Compared against the requested path rather than the active tab's,
-    /// because a worktree switch deliberately points the current tab at a
-    /// different directory: the tab's path is the OLD one until this lands.
-    fn load_is_current(&self, snapshot: &RepoSnapshot) -> bool {
-        let Some(pending) = self.pending_repo_load.as_ref() else {
-            // Nothing outstanding — a refresh or an operation produced this,
-            // and those carry their own guards.
-            return true;
-        };
-        crate::ui::repo_tabs::load_matches_request(pending, &snapshot.repo.path)
-    }
-
     pub(crate) fn open_repo(&mut self, path: PathBuf) {
         // Every request is stored in the normal form; git/gix answers in that
         // form too, so the load result is not discarded as stale.
@@ -532,9 +540,10 @@ impl GitSparkApp {
         self.add_recent_repo(path.clone());
         let tx = self.event_tx.clone();
         let git = GitClient::new();
+        let requested = path.clone();
         thread::spawn(move || {
             let res = git.open_repo(path).map_err(|e| format!("{e:#}"));
-            let _ = tx.send(AppEvent::RepoLoaded(res));
+            let _ = tx.send(AppEvent::RepoLoaded(requested, res));
         });
     }
 
