@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- **GitHub Desktop as a second theme family.** Settings ▸ Appearance now picks
+  a theme family (Zed One or GitHub Desktop) independently of the
+  Light / Dark / System appearance. The GitHub Desktop family uses that app's
+  own palettes — `$gray-900` surfaces, the dark toolbar in light mode, its
+  syntax colors, and the exact diff/list variables. The default stays the
+  existing Zed One family, so current users see no change until they switch.
+
 ## [0.9.1] - 2026-08-23
 
 ### Added

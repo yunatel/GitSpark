@@ -1,10 +1,11 @@
 # GitSpark — Desktop Design System
 
-The visual language for the GPUI desktop client. It is **Zed One Dark,
-deepened**, with a **One Light** arm — chosen because GPUI *is* Zed's
+The visual language for the GPUI desktop client. The default family is **Zed
+One Dark, deepened**, with a **One Light** arm — chosen because GPUI *is* Zed's
 framework, so every measurement here is one the renderer already ships in
 production, and the implementation has a reference you can open and compare
-against.
+against. A second family, **GitHub Desktop**, mirrors that app's own light and
+dark palettes (§13.1).
 
 Surfaces are a darkened derivation: stock One Dark bottoms out at `#282c33`,
 a fairly light "dark", so the ramp sits about two stops below it. The *hues* —
@@ -764,6 +765,49 @@ budgeting for if you add a third arm:
    it should take the ink hue at lower opacity.
 7. **Syntax must be re-picked, not lightened.** One Light chosen for white,
    not One Dark brightened — the pastels vanish otherwise.
+
+### 13.1 Theme families
+
+`AppSettings.theme_family` selects **Zed One** (default, the tables above) or
+**GitHub Desktop**; the Light / Dark / System setting then picks the arm of
+whichever family is active. GitHub Desktop's Light and Dark are not separate
+settings values — the OS-following `System` option is the third choice, exactly
+as in GitHub Desktop's own Appearance preferences.
+
+The GitHub Desktop arm is transcribed from
+`desktop/app/styles/_variables.scss` (light) and
+`desktop/app/styles/themes/_dark.scss` (dark), with Primer v4 resolved:
+`$gray-900` is `#24292e`, `$blue` is `#0366d6`. Key mappings:
+
+| Token | Zed One dark / light | GitHub Desktop dark / light |
+|---|---|---|
+| `bg()` | `#0e1013` / `#ffffff` | `#24292e` / `#ffffff` |
+| `panel_bg()` | `#15171b` / `#f2f2f3` | `#1d2125` / `#ffffff` |
+| `surface_bg()` | `#1a1d22` / `#eaeaeb` | `#2f363d` / `#f6f8fa` |
+| `border()` | `#2a2f37` / `#c9c9ca` | `#141414` / `#e1e4e8` |
+| `text_main()` | `#d3d7de` / `#383a41` | `#f6f8fa` / `#24292e` |
+| `text_muted()` | `#868d99` / `#6b6d76` | `#959da5` / `#6a737d` |
+| `accent()` | `#74ade8` / `#4257c9` | `#0366d6` / `#0366d6` |
+| `hover_bg()` | `#22262d` / `#e6e6e8` | `#2f363d` / `#f6f8fa` |
+| `selected_bg()` | `#2b3039` / `#d8deef` | `#444d56` / `#ebeef1` |
+| `toolbar_bg()` | = `panel_bg()` | `#1d2125` / `#24292e` |
+| `toolbar_text()` | = `text_main()` | `#f6f8fa` / `#ffffff` |
+| `syntax_keyword()` | `#b477cf` / `#a626a4` | `#f97583` / `#d73a49` |
+| `syntax_string()` | `#a1c181` / `#3f8a3a` | `#ffab70` / `#032f62` |
+| `syntax_number()` | `#bf956a` / `#8a5a00` | `#79b8ff` / `#005cc5` |
+
+Two GitHub Desktop behaviours are easy to miss:
+
+- **The light toolbar is dark.** `--toolbar-background-color` is `$gray-900`
+  in the light theme too, and the open/active toolbar section flips to the
+  reading surface (`bg()`) with the normal text ramp. That is why the toolbar
+  and title bar have their own text tokens (`toolbar_text()`,
+  `toolbar_text_muted()`) rather than reusing `text_main()`.
+- **Diff and list rows already come from GitHub Desktop** (§3.4), so those
+  tokens mostly share one value across both families. The exceptions that used
+  to drift from the source (`diff_hover_bg` light, `diff_selected_fg` dark,
+  `line_num_color`, `diff_hunk_fg`) are family-aware so the Zed arm keeps what
+  it shipped with.
 
 ---
 

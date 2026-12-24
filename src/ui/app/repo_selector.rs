@@ -20,6 +20,15 @@ pub(super) fn render_repo_selector_panel(
         .unwrap_or_default();
 
     // --- Header: current repo + caret up ---
+    //
+    // The header sits on the toolbar surface. GitHub Desktop's toolbar stays
+    // dark in both arms, so its text must stay light there even though the
+    // rest of this panel follows the normal (possibly light) text ramp.
+    let (header_fg, header_muted) = if theme::theme_family() == theme::ThemeFamily::GitHubDesktop {
+        (theme::toolbar_text(), theme::toolbar_text_muted())
+    } else {
+        (theme::text_main(), theme::text_muted())
+    };
     let _header = h_flex()
         .id("repo-selector-header")
         .w_full()
@@ -27,7 +36,7 @@ pub(super) fn render_repo_selector_panel(
         .flex_shrink_0()
         .bg(theme::toolbar_bg())
         .border_b_1()
-        .border_color(theme::toolbar_button_border())
+        .border_color(theme::toolbar_border())
         .px(px(10.0))
         .gap(px(10.0))
         .items_center()
@@ -41,7 +50,7 @@ pub(super) fn render_repo_selector_panel(
             div().flex_shrink_0().child(
                 gpui_component::Icon::new(gpui_component::IconName::FolderOpen)
                     .size(px(16.0))
-                    .text_color(theme::text_main()),
+                    .text_color(header_fg),
             ),
         )
         // Text stack
@@ -53,13 +62,13 @@ pub(super) fn render_repo_selector_panel(
                 .child(
                     div()
                         .text_size(theme::z(theme::FONT_SIZE_SM))
-                        .text_color(theme::text_muted())
+                        .text_color(header_muted)
                         .child("Current Repository"),
                 )
                 .child(
                     div()
                         .text_size(theme::z(theme::FONT_SIZE))
-                        .text_color(theme::text_main())
+                        .text_color(header_fg)
                         .font_weight(FontWeight::SEMIBOLD)
                         .overflow_x_hidden()
                         .whitespace_nowrap()
@@ -71,7 +80,7 @@ pub(super) fn render_repo_selector_panel(
             div().flex_shrink_0().child(
                 gpui_component::Icon::new(gpui_component::IconName::ChevronUp)
                     .size(px(10.0))
-                    .text_color(theme::text_muted()),
+                    .text_color(header_muted),
             ),
         );
 

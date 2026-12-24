@@ -652,6 +652,7 @@ enum AutomationNodeAction {
     TogglePullRebase,
     ChangeAiProvider(AiProvider),
     SetAppearance(theme::Appearance),
+    SetThemeFamily(theme::ThemeFamily),
     ShowWorktreeSelector(bool),
     PruneWorktrees,
     ShowOpenRouterModelPicker,
@@ -3310,6 +3311,9 @@ impl GitSparkApp {
             AutomationNodeAction::SetAppearance(pref) => {
                 self.set_appearance(pref, None, cx);
             }
+            AutomationNodeAction::SetThemeFamily(family) => {
+                self.set_theme_family(family, cx);
+            }
             AutomationNodeAction::ShowOpenRouterModelPicker => {
                 self.settings_modal.show_model_picker = true;
                 self.ensure_openrouter_models(cx);
@@ -4048,6 +4052,30 @@ fn settings_automation_nodes(app: &GitSparkApp) -> Vec<AutomationNode> {
             ]);
         }
         SettingsSection::Appearance => {
+            let current_family = theme::theme_family();
+            for (family, id, label) in [
+                (
+                    theme::ThemeFamily::Zed,
+                    "settings-theme-family-zed",
+                    "Zed One",
+                ),
+                (
+                    theme::ThemeFamily::GitHubDesktop,
+                    "settings-theme-family-github-desktop",
+                    "GitHub Desktop",
+                ),
+            ] {
+                nodes.push(
+                    automation_node(
+                        id,
+                        AutomationRole::Button,
+                        Some(id),
+                        Some(label),
+                        Some(AutomationNodeAction::SetThemeFamily(family)),
+                    )
+                    .selected(family == current_family),
+                );
+            }
             let current = theme::appearance();
             for (pref, id, label) in [
                 (theme::Appearance::Light, "settings-theme-light", "Light"),
