@@ -13,7 +13,6 @@ use gpui_component::resizable::{h_resizable, resizable_panel};
 use gpui_component::scroll::ScrollableElement;
 use gpui_component::tag::Tag;
 use gpui_component::{Disableable, Icon, IconName, Sizable, h_flex, v_flex};
-use rfd::FileDialog;
 
 use crate::ai::AiClient;
 use crate::git::{GitClient, inferred_clone_directory_name, safe_repository_directory_name};

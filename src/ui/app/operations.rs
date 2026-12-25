@@ -1,6 +1,25 @@
 use super::helpers::*;
 use super::*;
 
+/// Open the native folder picker off the UI thread.
+///
+/// The synchronous `rfd` picker spins an OS message loop on the calling
+/// thread. When that is GPUI's UI thread, Windows can dispatch queued GPUI
+/// work (a repository load finishing, the update check timer) back into the
+/// app while the app cell is already borrowed by the click that opened the
+/// dialog, and the re-entrant update panics. `AsyncFileDialog` runs the dialog
+/// on its own thread, so the UI thread stays free to process those tasks.
+fn pick_folder_async(
+    window: Option<&Window>,
+) -> impl std::future::Future<Output = Option<PathBuf>> + 'static {
+    let mut dialog = rfd::AsyncFileDialog::new();
+    if let Some(window) = window {
+        dialog = dialog.set_parent(window);
+    }
+    let pending = dialog.pick_folder();
+    async move { pending.await.map(|folder| folder.path().to_path_buf()) }
+}
+
 impl GitSparkApp {
     pub(crate) fn process_events(&mut self, cx: &mut Context<Self>) {
         self.event_tx.pending.store(false, Ordering::Release);
@@ -278,7 +297,7 @@ impl GitSparkApp {
     pub fn handle_sidebar_action(&mut self, action: SidebarAction, cx: &mut Context<Self>) {
         self.close_history_context_menu();
         match action {
-            SidebarAction::OpenRepoDialog => self.open_repo_dialog(cx),
+            SidebarAction::OpenRepoDialog => self.open_repo_dialog(None, cx),
             SidebarAction::OpenRepo(path) => self.open_repo_with_notify(path, cx),
             SidebarAction::HideRepoSelector => self.nav.show_repo_selector = false,
             SidebarAction::SelectChange(path) => {
@@ -413,13 +432,62 @@ impl GitSparkApp {
     // Repository operations
     // ------------------------------------------------------------------
 
-    pub(crate) fn open_repo_dialog(&mut self, cx: &mut Context<Self>) {
-        if let Some(path) = FileDialog::new().pick_folder() {
+    pub(crate) fn open_repo_dialog(
+        &mut self,
+        window: Option<&Window>,
+        cx: &mut Context<Self>,
+    ) {
+        let pick = pick_folder_async(window);
+        cx.spawn(async move |this, cx| {
+            let Some(path) = pick.await else {
+                return;
+            };
             // Adding a repository is a new tab, the same as picking one from
             // the `+` list. Loading into the active tab would silently replace
             // whichever repository was already open there.
-            self.open_repo_in_tab(path, cx);
-        }
+            let _ = this.update(cx, |app, cx| app.open_repo_in_tab(path, cx));
+        })
+        .detach();
+    }
+
+    /// Choose the parent folder or destination for the Create / Clone
+    /// repository dialogs.
+    ///
+    /// Dialog in, dialog out: the picker runs off the UI thread and the field
+    /// is only written once the user has actually chosen a folder, so the
+    /// dialog stays usable while a background load finishes.
+    pub(crate) fn pick_repository_folder(
+        &mut self,
+        field: RepositoryField,
+        window: Option<&Window>,
+        cx: &mut Context<Self>,
+    ) {
+        let pick = pick_folder_async(window);
+        cx.spawn(async move |this, cx| {
+            let Some(path) = pick.await else {
+                return;
+            };
+            let path = path.to_string_lossy().to_string();
+            let _ = this.update(cx, |app, cx| {
+                match field {
+                    RepositoryField::CreatePath => {
+                        app.repo.create_repo_path = path;
+                        app.repository_create_path_cursor = app.repo.create_repo_path.len();
+                        app.repository_create_path_selection = None;
+                        app.repository_active_field = Some(RepositoryField::CreatePath);
+                    }
+                    RepositoryField::ClonePath => {
+                        app.repo.clone_repo_path = path;
+                        app.repository_clone_path_cursor = app.repo.clone_repo_path.len();
+                        app.repository_clone_path_selection = None;
+                        app.repository_active_field = Some(RepositoryField::ClonePath);
+                    }
+                    _ => {}
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Open the Current Worktree picker, loading the list on first open.
@@ -453,10 +521,14 @@ impl GitSparkApp {
 
     /// Add a worktree: pick a folder, let git name the branch after it.
     ///
-    /// Synchronous like the listing — `worktree add` writes a checkout, so it
-    /// is not instant, but the folder picker has already blocked the UI and
-    /// returning to a stale list would be worse than the wait.
-    pub(crate) fn add_worktree_dialog(&mut self, cx: &mut Context<Self>) {
+    /// The picker runs off the UI thread, and `worktree add` (which writes a
+    /// checkout) runs on the background executor so the window stays
+    /// responsive while the new worktree is created.
+    pub(crate) fn add_worktree_dialog(
+        &mut self,
+        window: Option<&Window>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(repo_path) = self
             .repo
             .snapshot
@@ -465,24 +537,35 @@ impl GitSparkApp {
         else {
             return;
         };
-        let Some(path) = FileDialog::new().pick_folder() else {
-            return;
-        };
-        match GitClient::new().add_worktree_at(&repo_path, &path) {
-            Ok(worktrees) => {
-                let name = path
-                    .file_name()
-                    .map(|name| name.to_string_lossy().to_string())
-                    .unwrap_or_default();
-                self.repo.worktrees = worktrees;
-                self.messages.error_message.clear();
-                self.messages.status_message = format!("Added worktree {name}.");
-            }
-            Err(error) => {
-                self.messages.error_message = format!("Failed to add worktree: {error}");
-            }
-        }
-        cx.notify();
+        let pick = pick_folder_async(window);
+        cx.spawn(async move |this, cx| {
+            let Some(path) = pick.await else {
+                return;
+            };
+            let name = path
+                .file_name()
+                .map(|name| name.to_string_lossy().to_string())
+                .unwrap_or_default();
+            let work_path = path.clone();
+            let result = cx
+                .background_executor()
+                .spawn(async move { GitClient::new().add_worktree_at(&repo_path, &work_path) })
+                .await;
+            let _ = this.update(cx, |app, cx| {
+                match result {
+                    Ok(worktrees) => {
+                        app.repo.worktrees = worktrees;
+                        app.messages.error_message.clear();
+                        app.messages.status_message = format!("Added worktree {name}.");
+                    }
+                    Err(error) => {
+                        app.messages.error_message = format!("Failed to add worktree: {error}");
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Drop administrative entries for worktrees whose directory is gone.

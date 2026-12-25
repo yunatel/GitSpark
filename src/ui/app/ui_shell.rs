@@ -448,8 +448,8 @@ impl GitSparkApp {
             .is_some_and(|snapshot| self.menu_no_active_operation() && !snapshot.changes.is_empty())
     }
 
-    pub fn menu_open_repository(&mut self, cx: &mut Context<Self>) {
-        self.open_repo_dialog(cx);
+    pub fn menu_open_repository(&mut self, window: Option<&Window>, cx: &mut Context<Self>) {
+        self.open_repo_dialog(window, cx);
     }
 
     pub fn menu_new_repository(&mut self, cx: &mut Context<Self>) {
@@ -975,10 +975,10 @@ impl GitSparkApp {
     fn handle_menu_open_repository(
         &mut self,
         _: &crate::MenuOpenRepository,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.open_repo_dialog(cx);
+        self.open_repo_dialog(Some(window), cx);
     }
 
     fn handle_menu_new_repository(

@@ -113,8 +113,8 @@ pub(super) fn render_repo_selector_panel(
                 .border_color(theme::surface_bg_alt())
                 .cursor_pointer()
                 .hover(|s| s.bg(theme::toolbar_hover_bg()))
-                .on_click(cx.listener(|app, _evt, _win, cx| {
-                    app.open_repo_dialog(cx);
+                .on_click(cx.listener(|app, _evt, win, cx| {
+                    app.open_repo_dialog(Some(win), cx);
                 }))
                 .child(
                     h_flex()

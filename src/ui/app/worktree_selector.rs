@@ -186,9 +186,9 @@ pub(super) fn render_worktree_selector_panel(
         .border_color(theme::border())
         .child(
             footer_button("worktree-add", "Add worktree\u{2026}").on_click(cx.listener(
-                |app, _evt, _win, cx| {
+                |app, _evt, win, cx| {
                     app.nav.show_worktree_selector = false;
-                    app.add_worktree_dialog(cx);
+                    app.add_worktree_dialog(Some(win), cx);
                 },
             )),
         )

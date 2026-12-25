@@ -126,7 +126,13 @@ fn configure_native_menus(cx: &mut App, view: Entity<GitSparkApp>) {
     {
         let view = view.clone();
         cx.on_action(move |_: &MenuOpenRepository, cx| {
-            let _ = view.update(cx, |app, cx| app.menu_open_repository(cx));
+            let Some(window) = cx.active_window() else {
+                return;
+            };
+            let view = view.clone();
+            let _ = window.update(cx, |_, window, cx| {
+                let _ = view.update(cx, |app, cx| app.menu_open_repository(Some(window), cx));
+            });
         });
     }
     {

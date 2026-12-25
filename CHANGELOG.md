@@ -29,6 +29,14 @@
 
 ### Fixed
 
+- **Adding a local repository no longer crashes when a background task
+  finishes.** The native folder picker used to run synchronously on the UI
+  thread. If a repository load or the update check completed while the picker
+  was open, Windows pumped that GPUI work back into the app while it was still
+  borrowed by the click that opened the dialog, and the app aborted. The picker
+  now runs on its own thread (`AsyncFileDialog`) everywhere it is used — add
+  repository, Create/Clone "Choose…", and Add worktree — so the UI thread keeps
+  processing background results while the dialog is open.
 - **Switching tabs while a repository was loading could close another tab.**
   A load result now carries the path it was requested for; only the result
   matching the still-pending request is adopted. Previously an older load that
