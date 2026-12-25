@@ -26,17 +26,19 @@ items move here until they are implemented, then they land in `CHANGELOG.md`.
 
 ## 1. Crash when adding a repository
 
-**Status:** Open — not reproduced yet
+**Status:** Fixed
 
-The app quit after clicking **+** (top-right) and then **Add in the** folder
-picker: the folder picker opened, then the application exited. It happened
-twice, but a repeat attempt on the same scenario did not reproduce.
+The app quit after clicking **+** (top-right) and opening the folder picker.
+Cause: `rfd`'s synchronous `pick_folder()` ran on the UI thread and spun the
+OS dialog's message loop there. When a repository load or the update-check
+timer completed while the dialog was open, Windows dispatched GPUI's queued
+work back into the app, a re-entrant `AppCell::borrow_mut` panicked, and the
+panic crossing the window procedure aborted the process (`0xC0000409`).
 
-Next steps:
-- reproduce on the current build and capture the panic / log output;
-- audit the `+` → `Add` → folder-pick flow in `src/ui/repository_dialog.rs`
-  and the platform file-dialog callback for unwind / lifetime hazards;
-- add a regression test or an e2e step once the cause is known.
+The folder picker now uses `rfd::AsyncFileDialog`, which runs the dialog on its
+own thread and resolves back onto the UI thread once the user chooses a folder.
+This applies to add repository, the Create/Clone "Choose…" buttons and Add
+worktree.
 
 ## 2. Add themes that match GitHub Desktop
 

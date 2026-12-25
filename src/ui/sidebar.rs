@@ -1032,9 +1032,9 @@ pub fn render_no_repository_state(
                                                     .font_weight(FontWeight::SEMIBOLD)
                                                     .child("Add Local Repository…"),
                                             )
-                                            .on_click(move |_evt, _win, cx| {
+                                            .on_click(move |_evt, win, cx| {
                                                 vh_add.update(cx, |app, cx| {
-                                                    app.menu_open_repository(cx);
+                                                    app.menu_open_repository(Some(win), cx);
                                                 });
                                             }),
                                     ),
