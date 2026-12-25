@@ -13,6 +13,11 @@ pub struct RepoSummary {
     pub has_github_remote: bool,
     pub ahead: usize,
     pub behind: usize,
+    /// Whether the current branch has a configured upstream. A branch that
+    /// exists only locally has no ahead/behind counts; GitHub Desktop calls
+    /// that state "publish branch", not "fetch".
+    #[serde(default)]
+    pub has_upstream: bool,
     pub last_fetched: Option<String>,
 }
 
@@ -172,6 +177,11 @@ pub struct RepoSnapshot {
     pub branches: Vec<BranchInfo>,
     pub history: Vec<CommitInfo>,
     pub tags: Vec<String>,
+    /// Commits on this branch that have not reached any remote yet, newest
+    /// first. The History tab and the Changes tab both need this for branches
+    /// that have never been published: `git status` reports no ahead/behind
+    /// at all until an upstream exists.
+    pub local_commit_oids: Vec<String>,
     #[allow(dead_code)]
     pub stash_count: usize,
     /// Repository metadata gathered on the loader thread along with the rest

@@ -105,17 +105,57 @@ wrong action. Settings now live in `File ▸ Options`; the gear is temporarily
 omitted. Next: port GitHub Desktop's "Configure commit options" popover and
 put the gear back there.
 
-## 5. Fetch Origin button state for a new local branch
+## 5. Progress bar on the Fetch origin button
 
 **Status:** Open
 
-When a new branch is created and does not exist on the remote yet, the
-**Fetch Origin** button should behave like GitHub Desktop's: reflect the
-pending new-branch state (the icon/tooltip for the branch that has not been
-published) instead of looking like a plain fetch. Match GitHub Desktop's
-toolbar button state, label, and icon.
+While a fetch (and the other network actions) is running, GitHub Desktop shows
+a progress bar across the background of the Fetch origin button. GitSpark
+already has an indeterminate sweep for push/pull, but it is not drawn for
+Fetch, and the visual does not match GitHub Desktop's button background bar.
+Make the progress treatment consistent for Fetch, Pull, Push, Publish branch
+and Publish repository, using GitHub Desktop's appearance as the reference.
 
-Work:
-- define the new-branch state in the toolbar state model;
-- render the same icon/tooltip and click behavior as GitHub Desktop;
-- cover the transition from "new local branch" to "published" in a test.
+## 6. Smoothly stop the Fetch rotation animation
+
+**Status:** Open
+
+The Fetch icon currently spins with a repeating animation and snaps back to
+its original orientation when the request finishes. GitHub Desktop lets the
+rotation decelerate into the starting position. Animate the final rotation
+back to 0° (or otherwise ease it out) instead of abruptly removing the
+animation, and make sure the same treatment applies when switching between
+Fetch/Pull/Push states.
+
+## 7. Dim menu-bar text when the window is inactive
+
+**Status:** Open
+
+In GitHub Desktop, the `File`, `Edit`, `View`, `Repository`, `Branch` and
+`Help` labels dim when the window loses focus. GitSpark's custom menu strip
+currently keeps the active-window colours. Track window activation and apply
+the inactive/muted menu-bar text colour (including hover/open states) to match
+GitHub Desktop.
+
+## 8. Publish branch split button and dropdown geometry
+
+**Status:** Open
+
+The Publish branch control should match GitHub Desktop's split-button shape:
+the main part labelled `Publish branch` and a narrow chevron button on its
+right for opening the dropdown. The `Fetch origin` dropdown should align with
+the button and match its width (the button's side), rather than using the
+current fixed network-dropdown width. Reuse the existing network dropdown
+behaviour and verify the split button in both the unpublished and published
+states.
+
+## 9. Current Worktree dropdown covers the panel splitter
+
+**Status:** Open
+
+When the Current Worktree dropdown is open, a horizontal/vertical line —
+probably the resizable-panel grid splitter — can render across the dropdown
+instead of behind it. Check the overlay z-order and hit-testing against the
+splitter, and make the dropdown render above the splitter (or temporarily
+disable the splitter while the picker is open) without breaking window
+resizing or dropdown dismissal.

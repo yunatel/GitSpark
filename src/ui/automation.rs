@@ -2545,7 +2545,10 @@ impl GitSparkApp {
         let remote_name = snapshot.repo.remote_name.as_deref().unwrap_or("origin");
         let primary_action = NetworkAction::from_snapshot(snapshot);
         let primary_label = primary_action.title(remote_name);
-        let has_dropdown = matches!(primary_action, NetworkAction::Pull | NetworkAction::Push);
+        let has_dropdown = matches!(
+            primary_action,
+            NetworkAction::Pull | NetworkAction::Push | NetworkAction::PublishBranch
+        );
         let actions_enabled = self.network.active_action.is_none();
 
         let mut nodes = vec![
@@ -2628,7 +2631,12 @@ impl GitSparkApp {
             .snapshot
             .as_ref()
             .map(NetworkAction::from_snapshot)
-            .is_some_and(|action| matches!(action, NetworkAction::Pull | NetworkAction::Push))
+            .is_some_and(|action| {
+                matches!(
+                    action,
+                    NetworkAction::Pull | NetworkAction::Push | NetworkAction::PublishBranch
+                )
+            })
     }
 
     fn query_automation_nodes(&self, selector: &AutomationSelector) -> Vec<AutomationNode> {

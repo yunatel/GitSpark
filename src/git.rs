@@ -1656,6 +1656,17 @@ impl GitClient {
             .map(|url| url.trim().to_string())
             .unwrap_or_default();
         let has_github_remote = normalize_github_remote_url(&remote_url).is_some();
+        let has_named_branch = !matches!(
+            status.current_branch.as_str(),
+            "" | "HEAD" | "detached HEAD"
+        );
+        let has_upstream = has_named_branch && self.has_upstream(repo_path);
+        let local_commit_oids = if has_named_branch && remote_name.is_some() {
+            self.local_commit_oids(repo_path, has_upstream)
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         let last_fetched = self.read_last_fetched(repo_path);
         // Listed here, on the worker thread, so the UI never blocks for it.
         let worktrees = self.list_worktrees(repo_path).unwrap_or_default();
@@ -1698,6 +1709,7 @@ impl GitClient {
                 has_github_remote,
                 ahead: status.ahead,
                 behind: status.behind,
+                has_upstream,
                 last_fetched,
             },
             changes: status.changes,
@@ -1705,6 +1717,7 @@ impl GitClient {
             branches,
             history,
             tags,
+            local_commit_oids,
             stash_count,
             global_identity,
             identity,
@@ -1908,6 +1921,34 @@ impl GitClient {
         )
         .map(|value| !value.trim().is_empty())
         .unwrap_or(false)
+    }
+
+    /// The commits on the current branch that are not on a remote yet.
+    ///
+    /// With an upstream this is its own `upstream..HEAD`. For a branch that
+    /// has never been published GitHub Desktop uses
+    /// `HEAD --not --remotes`, because there is no upstream range to ask for;
+    /// that is what makes the newest commit show its outgoing arrow before
+    /// the first push.
+    fn local_commit_oids(&self, repo_path: &Path, has_upstream: bool) -> Result<Vec<String>> {
+        let output = if has_upstream {
+            self.run_git(
+                repo_path,
+                &["rev-list", "--max-count=100", "@{upstream}..HEAD"],
+            )?
+        } else {
+            self.run_git(
+                repo_path,
+                &["rev-list", "--max-count=100", "HEAD", "--not", "--remotes"],
+            )?
+        };
+
+        Ok(output
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .map(ToOwned::to_owned)
+            .collect())
     }
 
     /// A remote's fetch URL, preferring gix and falling back to the binary.
@@ -3993,6 +4034,59 @@ mod tests {
         let _ = fs::remove_dir_all(repo);
         let _ = fs::remove_dir_all(remote);
         let _ = fs::remove_dir_all(other);
+    }
+
+    #[test]
+    fn snapshot_marks_unpublished_commits_without_an_upstream() {
+        let remote = temp_repo("publish-branch-remote");
+        run_git(&remote, &["init", "--bare", "-b", "main"]);
+
+        let repo = temp_repo("publish-branch-repo");
+        fs::write(repo.join("a.txt"), "one\n").unwrap();
+        run_git(&repo, &["init", "-b", "main"]);
+        run_git(&repo, &["config", "user.name", "GitSpark Test"]);
+        run_git(&repo, &["config", "user.email", "test@gitspark.local"]);
+        run_git(
+            &repo,
+            &["remote", "add", "origin", remote.to_str().unwrap()],
+        );
+        run_git(&repo, &["add", "--all"]);
+        run_git(&repo, &["commit", "-m", "initial"]);
+        run_git(&repo, &["push", "--set-upstream", "origin", "main"]);
+
+        run_git(&repo, &["switch", "-c", "feature"]);
+        fs::write(repo.join("b.txt"), "two\n").unwrap();
+        run_git(&repo, &["add", "--all"]);
+        run_git(&repo, &["commit", "-m", "unpublished feature commit"]);
+        let feature_oid = run_git(&repo, &["rev-parse", "HEAD"]).trim().to_string();
+
+        let client = GitClient::new();
+        let snapshot = client.open_repo(&repo).unwrap();
+        assert!(!snapshot.repo.has_upstream);
+        // git status has no ahead/behind line without an upstream; the
+        // explicit local-commit list is what History and the Undo block use.
+        assert_eq!(snapshot.repo.ahead, 0);
+        assert_eq!(snapshot.local_commit_oids, vec![feature_oid.clone()]);
+        assert_eq!(
+            snapshot.history.first().map(|commit| commit.oid.as_str()),
+            Some(feature_oid.as_str())
+        );
+
+        let published = client.push_origin(&repo).unwrap();
+        assert!(published.repo.has_upstream);
+        assert!(published.local_commit_oids.is_empty());
+
+        fs::write(repo.join("c.txt"), "three\n").unwrap();
+        run_git(&repo, &["add", "--all"]);
+        run_git(&repo, &["commit", "-m", "commit ahead of upstream"]);
+        let second_oid = run_git(&repo, &["rev-parse", "HEAD"]).trim().to_string();
+        let ahead = client.open_repo(&repo).unwrap();
+        assert!(ahead.repo.has_upstream);
+        assert_eq!(ahead.repo.ahead, 1);
+        assert_eq!(ahead.local_commit_oids, vec![second_oid]);
+
+        let _ = fs::remove_dir_all(repo);
+        let _ = fs::remove_dir_all(remote);
     }
 
     #[test]
