@@ -131,17 +131,14 @@ pub fn render_toolbar_section(
 
 pub fn render_network_parts(
     action_label: &str,
+    description: &str,
+    is_publish: bool,
     ahead: usize,
     behind: usize,
-    last_fetched: Option<&str>,
     is_in_flight: bool,
     show_dropdown: bool,
     disabled: bool,
 ) -> (Stateful<Div>, Stateful<Div>) {
-    let description = last_fetched
-        .map(|v| format!("Last fetched {v}"))
-        .unwrap_or_else(|| "Never fetched".to_string());
-
     let badges: Option<Div> = if ahead > 0 || behind > 0 {
         let mut row = h_flex().gap(z(4.0));
         if ahead > 0 {
@@ -161,12 +158,12 @@ pub fn render_network_parts(
         None
     };
 
-    // Icon: always rotate-cw for fetch, ArrowUp for push, ArrowDown for pull.
-    let is_fetch = {
-        let lower = action_label.to_ascii_lowercase();
-        !lower.starts_with("push") && !lower.starts_with("pull")
-    };
-    let is_push = action_label.to_ascii_lowercase().starts_with("push");
+    // Icon: rotate-cw for fetch, upload for publish, ArrowUp for push,
+    // ArrowDown for pull.
+    let lower_label = action_label.to_ascii_lowercase();
+    let is_fetch =
+        !is_publish && !lower_label.starts_with("push") && !lower_label.starts_with("pull");
+    let is_push = lower_label.starts_with("push");
 
     // Icon: rotate-cw spins for fetch; push/pull nudge toward the direction
     // commits are actually travelling and get a progress rail underneath —
@@ -193,7 +190,9 @@ pub fn render_network_parts(
                 div().flex_shrink_0().child(svg_el).into_any_element()
             }
         } else {
-            let svg_path = if is_push {
+            let svg_path = if is_publish {
+                "icons/upload.svg"
+            } else if is_push {
                 "icons/arrow-up.svg"
             } else {
                 "icons/arrow-down.svg"
@@ -207,7 +206,7 @@ pub fn render_network_parts(
                 // negative nudges it up (push, out of the repo). `bounce`
                 // already shapes delta into a 0 -> 1 -> 0 sweep, so this is
                 // one smooth there-and-back per cycle, not a sawtooth.
-                let nudge: f32 = if is_push { -3.0 } else { 3.0 };
+                let nudge: f32 = if is_push || is_publish { -3.0 } else { 3.0 };
                 div()
                     .flex_shrink_0()
                     .child(

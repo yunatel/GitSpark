@@ -75,7 +75,7 @@ pub(crate) enum AppEvent {
     RepoRefreshed(PathBuf, Result<RepoSnapshot, String>, RepoRefreshReason),
     BranchSwitched(Result<RepoSnapshot, String>, String),
     BranchMerged(Result<RepoSnapshot, String>, String),
-    CommitCreated(Result<RepoSnapshot, String>, String),
+    CommitCreated(Result<RepoSnapshot, String>),
     CommitUndone(Result<RepoSnapshot, String>),
     NetworkActionCompleted(Result<RepoSnapshot, String>, String),
     AiCommitGenerated(Result<CommitSuggestion, String>),

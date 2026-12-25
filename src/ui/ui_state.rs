@@ -113,8 +113,6 @@ pub struct NavState {
     pub branch_selector_mode: BranchSelectorMode,
     pub active_dialog: ActiveDialog,
     pub diff_options: DiffViewOptions,
-    /// Undo commit: Some((summary, timestamp)) after a successful commit
-    pub undo_commit: Option<(String, std::time::Instant)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -164,7 +162,6 @@ impl Default for NavState {
             branch_selector_mode: BranchSelectorMode::Switch,
             active_dialog: ActiveDialog::None,
             diff_options: DiffViewOptions::default(),
-            undo_commit: None,
         }
     }
 }

@@ -108,7 +108,7 @@ impl GitSparkApp {
                     }
                     self.messages.error_message = format!("Merge failed: {err:#}");
                 }
-                AppEvent::CommitCreated(Ok(snapshot), summary) => {
+                AppEvent::CommitCreated(Ok(snapshot)) => {
                     self.adopt_snapshot(snapshot);
                     self.selection.selected_diff_lines.clear();
                     self.commit.summary.clear();
@@ -118,15 +118,12 @@ impl GitSparkApp {
                     self.commit.ai_preview = None;
                     self.messages.status_message = "Commit created.".to_string();
                     self.messages.error_message.clear();
-                    // Undo commit banner
-                    self.nav.undo_commit = Some((summary, std::time::Instant::now()));
                 }
-                AppEvent::CommitCreated(Err(err), _) => {
+                AppEvent::CommitCreated(Err(err)) => {
                     self.messages.error_message = format!("Commit failed: {err:#}");
                 }
                 AppEvent::CommitUndone(Ok(snapshot)) => {
                     self.adopt_snapshot(snapshot);
-                    self.nav.undo_commit = None;
                     self.messages.status_message = "Undid last commit.".to_string();
                     self.messages.error_message.clear();
                 }
@@ -1631,7 +1628,6 @@ impl GitSparkApp {
         } else {
             format!("{}\n\n{}", summary, self.commit.body.trim())
         };
-        let summary_for_event = summary;
         let included_paths = self.included_commit_paths();
         let excluded_lines = self.selection.selected_diff_lines.clone();
         let partial_line_diff = if excluded_lines.is_empty() {
@@ -1691,7 +1687,7 @@ impl GitSparkApp {
                 git.commit_all(&path, &message)
                     .map_err(|e| format!("{e:#}"))
             };
-            let _ = tx.send(AppEvent::CommitCreated(res, summary_for_event));
+            let _ = tx.send(AppEvent::CommitCreated(res));
         });
         cx.notify();
     }
@@ -1701,12 +1697,17 @@ impl GitSparkApp {
             return;
         };
         if !self.can_undo_last_commit() {
-            self.messages.error_message =
-                "Cannot undo the last commit while it has tags.".to_string();
+            let message = match self.most_recent_local_commit() {
+                None => "Cannot undo a commit that has already been pushed.",
+                Some(commit) if !commit.tags.is_empty() => {
+                    "Cannot undo the last commit while it has tags."
+                }
+                Some(_) => "Cannot undo the initial commit.",
+            };
+            self.messages.error_message = message.to_string();
             cx.notify();
             return;
         }
-        self.nav.undo_commit = None;
         self.messages.status_message = "Undoing last commit...".to_string();
         let tx = self.event_tx.clone();
         let git = GitClient::new();
@@ -3327,27 +3328,33 @@ impl GitSparkApp {
         None
     }
 
+    /// The newest commit on the current branch that has not reached a remote.
+    ///
+    /// GitHub Desktop's Changes tab offers Undo for exactly this commit, not
+    /// only for a commit made in the current session: after reopening the app,
+    /// a still-unpushed HEAD is just as undoable.
+    pub(crate) fn most_recent_local_commit(&self) -> Option<&CommitInfo> {
+        let snapshot = self.repo.snapshot.as_ref()?;
+        let head_oid = snapshot.repo.head_oid.as_ref()?;
+        if !snapshot.local_commit_oids.iter().any(|oid| oid == head_oid) {
+            return None;
+        }
+        snapshot
+            .history
+            .iter()
+            .find(|commit| &commit.oid == head_oid)
+    }
+
     pub(crate) fn can_undo_last_commit(&self) -> bool {
-        self.nav.undo_commit.is_some()
+        let Some(snapshot) = self.repo.snapshot.as_ref() else {
+            return false;
+        };
+        // `git reset --soft HEAD~1` needs a parent commit; do not offer Undo
+        // for the root commit (it would fail with "unknown revision HEAD~1").
+        snapshot.history.len() > 1
             && self
-                .repo
-                .snapshot
-                .as_ref()
-                .and_then(|snapshot| {
-                    snapshot
-                        .repo
-                        .head_oid
-                        .as_ref()
-                        .and_then(|head_oid| {
-                            snapshot
-                                .history
-                                .iter()
-                                .find(|commit| &commit.oid == head_oid)
-                        })
-                        .or_else(|| snapshot.history.first())
-                })
-                .map(|commit| commit.tags.is_empty())
-                .unwrap_or(false)
+                .most_recent_local_commit()
+                .is_some_and(|commit| commit.tags.is_empty())
     }
 
     pub(crate) fn can_reset_to_commit(&self, oid: &str) -> bool {

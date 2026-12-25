@@ -132,7 +132,12 @@ impl Render for GitSparkApp {
                 .snapshot
                 .as_ref()
                 .map(NetworkAction::from_snapshot)
-                .is_some_and(|action| matches!(action, NetworkAction::Pull | NetworkAction::Push));
+                .is_some_and(|action| {
+                    matches!(
+                        action,
+                        NetworkAction::Pull | NetworkAction::Push | NetworkAction::PublishBranch
+                    )
+                });
 
         let right_column = div()
             .size_full()
@@ -1310,6 +1315,24 @@ impl GitSparkApp {
             network_action.title(remote_name)
         };
         let last_fetched = snapshot.and_then(|s| s.repo.last_fetched.as_deref());
+        let has_github_remote = snapshot.map(|s| s.repo.has_github_remote).unwrap_or(false);
+        let is_publish_action = matches!(
+            network_action,
+            NetworkAction::PublishBranch | NetworkAction::PublishRepository
+        );
+        let network_description = match network_action {
+            NetworkAction::PublishBranch => {
+                if has_github_remote {
+                    "Publish this branch to GitHub".to_string()
+                } else {
+                    "Publish this branch to the remote".to_string()
+                }
+            }
+            NetworkAction::PublishRepository => "Publish this repository to GitHub".to_string(),
+            _ => last_fetched
+                .map(|value| format!("Last fetched {value}"))
+                .unwrap_or_else(|| "Never fetched".to_string()),
+        };
         let network_enabled = snapshot.is_some();
 
         // --- Left: worktree section ---
@@ -1382,14 +1405,17 @@ impl GitSparkApp {
             cx.notify();
         }));
 
-        let has_network_dropdown =
-            matches!(network_action, NetworkAction::Pull | NetworkAction::Push);
+        let has_network_dropdown = matches!(
+            network_action,
+            NetworkAction::Pull | NetworkAction::Push | NetworkAction::PublishBranch
+        );
         let show_network_dropdown = self.nav.show_network_dropdown && has_network_dropdown;
         let (network_main, network_caret) = toolbar::render_network_parts(
             &network_label,
+            &network_description,
+            is_publish_action,
             ahead,
             behind,
-            last_fetched,
             is_in_flight,
             show_network_dropdown,
             !network_enabled,
@@ -1420,7 +1446,10 @@ impl GitSparkApp {
                 return;
             };
             let action = NetworkAction::from_snapshot(snapshot);
-            if !matches!(action, NetworkAction::Pull | NetworkAction::Push) {
+            if !matches!(
+                action,
+                NetworkAction::Pull | NetworkAction::Push | NetworkAction::PublishBranch
+            ) {
                 app.nav.show_network_dropdown = false;
                 cx.notify();
                 return;
@@ -1500,63 +1529,6 @@ impl GitSparkApp {
 
         // Commit form with interactive handlers (only on Changes tab)
         if sidebar_tab == SidebarTab::Changes {
-            // Undo commit banner (auto-dismiss after 15 seconds)
-            if let Some((summary, created_at)) = self
-                .nav
-                .undo_commit
-                .as_ref()
-                .filter(|_| self.can_undo_last_commit())
-            {
-                let elapsed = created_at.elapsed().as_secs();
-                if elapsed < 15 {
-                    let summary_text = if summary.len() > 30 {
-                        format!("{}...", &summary[..27])
-                    } else {
-                        summary.clone()
-                    };
-                    sidebar = sidebar.child(
-                        h_flex()
-                            .w_full()
-                            .h(theme::z(32.0))
-                            .px(theme::z(10.0))
-                            .items_center()
-                            .gap(theme::z(6.0))
-                            .bg(theme::surface_bg())
-                            .border_t_1()
-                            .border_color(theme::border())
-                            .flex_shrink_0()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .text_size(theme::z(11.0))
-                                    .text_color(theme::text_muted())
-                                    .overflow_x_hidden()
-                                    .whitespace_nowrap()
-                                    .child(format!("\u{201C}{summary_text}\u{201D}")),
-                            )
-                            .child(
-                                div()
-                                    .id("undo-commit-btn")
-                                    .px(theme::z(8.0))
-                                    .py(theme::z(2.0))
-                                    .rounded(theme::z(4.0))
-                                    .bg(theme::commit_button_bg())
-                                    .text_size(theme::z(11.0))
-                                    .text_color(theme::commit_button_text())
-                                    .cursor_pointer()
-                                    .hover(|s| s.bg(theme::commit_button_hover_bg()))
-                                    .on_click(cx.listener(|app, _evt, _win, cx| {
-                                        app.undo_last_commit(cx);
-                                    }))
-                                    .child("Undo"),
-                            ),
-                    );
-                } else {
-                    // Auto-dismiss
-                    // (Can't mutate here in render, but it'll clear on next event)
-                }
-            }
-
             let branch_name = self
                 .repo
                 .snapshot
@@ -1569,9 +1541,91 @@ impl GitSparkApp {
                 description_focused,
                 cx,
             ));
+            // GitHub Desktop keeps the most recent unpublished commit below
+            // the commit form, with Undo available while it is still local.
+            if let Some(undo_block) = self.render_undo_commit_block(cx) {
+                sidebar = sidebar.child(undo_block);
+            }
         }
 
         sidebar
+    }
+
+    /// The Changes-tab footer for the newest unpushed commit.
+    ///
+    /// This replaces the old 15-second Undo banner: the commit stays local
+    /// after the app is reopened, so the block relies on whether HEAD is in
+    /// `local_commit_oids` rather than on a timestamp held in this session.
+    fn render_undo_commit_block(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let commit = self.most_recent_local_commit()?;
+        if !self.can_undo_last_commit() {
+            return None;
+        }
+
+        let date = commit.date.clone();
+        let summary = commit.summary.clone();
+        let can_undo = self.network.active_action.is_none();
+
+        let undo_button = div()
+            .id("undo-commit-btn")
+            .flex_shrink_0()
+            .px(theme::z(10.0))
+            .py(theme::z(4.0))
+            .rounded(theme::z(4.0))
+            .bg(theme::surface_bg_alt())
+            .text_size(theme::z(11.0))
+            .text_color(theme::text_main())
+            .font_weight(FontWeight::SEMIBOLD)
+            .when(can_undo, |style| {
+                style
+                    .cursor_pointer()
+                    .hover(|s| s.bg(theme::toolbar_hover_bg()))
+            })
+            .when(!can_undo, |style| style.opacity(0.45))
+            .on_click(cx.listener(|app, _evt, _win, cx| {
+                if app.network.active_action.is_none() {
+                    app.undo_last_commit(cx);
+                }
+            }))
+            .child("Undo");
+
+        Some(
+            h_flex()
+                .id("undo-commit-block")
+                .w_full()
+                .items_center()
+                .gap(theme::z(10.0))
+                .px(theme::z(10.0))
+                .py(theme::z(8.0))
+                .border_t_1()
+                .border_color(theme::toolbar_button_border())
+                .bg(theme::commit_form_bg())
+                .flex_shrink_0()
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(theme::z(2.0))
+                        .child(
+                            div()
+                                .text_size(theme::z(11.0))
+                                .text_color(theme::text_muted())
+                                .whitespace_nowrap()
+                                .child(format!("Committed {date}")),
+                        )
+                        .child(
+                            div()
+                                .text_size(theme::z(12.0))
+                                .text_color(theme::text_main())
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .whitespace_nowrap()
+                                .overflow_x_hidden()
+                                .child(summary),
+                        ),
+                )
+                .child(undo_button)
+                .into_any_element(),
+        )
     }
 
     // ------------------------------------------------------------------

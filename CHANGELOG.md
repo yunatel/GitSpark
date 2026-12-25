@@ -19,6 +19,13 @@
   edit shortcut, and the commit-form gear no longer opens global settings —
   it is reserved for GitHub Desktop's "Configure commit options" button.
   Windows/Linux primary shortcuts now use `Ctrl` rather than `Win`.
+- **First-push state now matches GitHub Desktop.** A local branch without an
+  upstream shows `Publish branch` (with the `Fetch origin` item in its
+  dropdown) instead of `Fetch origin`; History marks the commits that are not
+  on any remote, including the first commit of a never-published branch; and
+  Changes keeps the newest local commit below the form with an `Undo` button.
+  The Undo block now survives reopening the app, while a commit that has been
+  pushed no longer offers it.
 
 ### Fixed
 

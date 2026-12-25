@@ -22,6 +22,16 @@ impl NetworkAction {
         if snapshot.repo.remote_name.is_none() {
             return Self::PublishRepository;
         }
+        let named_branch = !matches!(
+            snapshot.repo.current_branch.as_str(),
+            "" | "HEAD" | "detached HEAD"
+        );
+        // A branch that has never been published has no upstream, so git
+        // reports no ahead/behind counts at all. GitHub Desktop calls that
+        // state Publish branch, not Fetch.
+        if named_branch && snapshot.repo.head_oid.is_some() && !snapshot.repo.has_upstream {
+            return Self::PublishBranch;
+        }
         if snapshot.repo.behind > 0 {
             Self::Pull
         } else if snapshot.repo.ahead > 0 {
@@ -200,5 +210,65 @@ impl Default for SelectionState {
             selected_stash_file: None,
             stash_diffs: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tracked_snapshot() -> RepoSnapshot {
+        let mut snapshot = RepoSnapshot::default();
+        snapshot.repo.remote_name = Some("origin".to_string());
+        snapshot.repo.current_branch = "feature".to_string();
+        snapshot.repo.head_oid = Some("abc123".to_string());
+        snapshot.repo.has_upstream = true;
+        snapshot
+    }
+
+    #[test]
+    fn unpublished_branch_offers_publish_branch() {
+        let mut snapshot = tracked_snapshot();
+        snapshot.repo.has_upstream = false;
+
+        assert!(matches!(
+            NetworkAction::from_snapshot(&snapshot),
+            NetworkAction::PublishBranch
+        ));
+    }
+
+    #[test]
+    fn tracked_branch_keeps_push_pull_and_fetch() {
+        let mut snapshot = tracked_snapshot();
+        snapshot.repo.ahead = 1;
+        assert!(matches!(
+            NetworkAction::from_snapshot(&snapshot),
+            NetworkAction::Push
+        ));
+
+        snapshot.repo.ahead = 0;
+        snapshot.repo.behind = 1;
+        assert!(matches!(
+            NetworkAction::from_snapshot(&snapshot),
+            NetworkAction::Pull
+        ));
+
+        snapshot.repo.behind = 0;
+        assert!(matches!(
+            NetworkAction::from_snapshot(&snapshot),
+            NetworkAction::Fetch
+        ));
+    }
+
+    #[test]
+    fn remote_without_a_branch_head_stays_fetch() {
+        let mut snapshot = tracked_snapshot();
+        snapshot.repo.has_upstream = false;
+        snapshot.repo.head_oid = None;
+
+        assert!(matches!(
+            NetworkAction::from_snapshot(&snapshot),
+            NetworkAction::Fetch
+        ));
     }
 }
