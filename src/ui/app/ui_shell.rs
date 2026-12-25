@@ -28,7 +28,7 @@ impl Render for GitSparkApp {
                 // Off-thread and debounced. This runs on essentially every
                 // frame of a resize or drag; a blocking write here churned the
                 // disk and stalled the UI for the whole gesture.
-                self.queue_window_size_write();
+                self.queue_settings_write();
             }
         }
 

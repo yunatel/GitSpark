@@ -68,7 +68,10 @@ pub(crate) enum RepoRefreshReason {
 }
 
 pub(crate) enum AppEvent {
-    RepoLoaded(Result<RepoSnapshot, String>),
+    /// (the repository path that was requested, the result). The path makes
+    /// a load answerable only to the request it was started for, even when
+    /// several tabs were switched through while it was in flight.
+    RepoLoaded(PathBuf, Result<RepoSnapshot, String>),
     RepoRefreshed(PathBuf, Result<RepoSnapshot, String>, RepoRefreshReason),
     BranchSwitched(Result<RepoSnapshot, String>, String),
     BranchMerged(Result<RepoSnapshot, String>, String),
@@ -234,6 +237,10 @@ pub struct GitSparkApp {
     pub tabs: Vec<crate::ui::repo_tabs::RepoTab>,
     pub active_tab: usize,
     repo_watch_generation: Arc<AtomicU64>,
+    /// Invalidates a queued repository load when the user switches tabs again
+    /// before the debounce fires; a burst of switches starts one git process,
+    /// not one per click.
+    repo_load_generation: Arc<AtomicU64>,
     watched_repo_path: Option<PathBuf>,
     /// The path of the most recently requested repository load.
     ///
@@ -300,14 +307,14 @@ pub struct GitSparkApp {
     /// What the title-bar update indicator shows. Owned here so a background
     /// check can drive it through the normal event loop.
     pub(crate) update_state: crate::update::UpdateState,
-    /// Sends window bounds to a debounced background writer.
+    /// Sends settings to the debounced background writer.
     ///
-    /// Bounds change on essentially every frame of a resize or drag, and the
-    /// old code called `persist_settings()` inline from `render()` — a
-    /// `create_dir_all`, a TOML serialize and a blocking `fs::write` on the UI
-    /// thread, per frame. The write now happens off-thread and only once the
-    /// user stops moving the window.
-    window_size_tx: Option<mpsc::Sender<AppSettings>>,
+    /// Window bounds change on every frame of a resize, and tab switches
+    /// change the recent/open-repo lists on every click. The old code called
+    /// `persist_settings()` inline from those paths — a `create_dir_all`, a
+    /// TOML serialize and a blocking `fs::write` on the UI thread. The write
+    /// now happens off-thread and once the user stops changing things.
+    settings_tx: Option<mpsc::Sender<AppSettings>>,
     pending_summary_focus: bool,
     _automation: Option<automation::AutomationHandle>,
     /// The in-window menu bar used on Windows/Linux. Rebuilt only when the
@@ -316,17 +323,24 @@ pub struct GitSparkApp {
     pub(crate) menu_bar_availability: Option<crate::MenuAvailability>,
 }
 
-/// Debounce before writing window bounds to disk.
+/// Short debounce before starting a repository load.
 ///
-/// Long enough to coalesce a whole drag into one write, short enough that
-/// quitting right after a resize still saves it.
-const WINDOW_SIZE_WRITE_DEBOUNCE: Duration = Duration::from_millis(400);
+/// Switching tabs faster than this only queues the last repository, so a burst
+/// of clicks does not spawn a git process per click and compete with the UI.
+const REPO_LOAD_DEBOUNCE: Duration = Duration::from_millis(120);
 
-/// Spawn the thread that owns settings writes triggered by window movement.
+/// Debounce before writing settings to disk.
+///
+/// Long enough to coalesce a drag or a burst of tab switches into one write,
+/// short enough that quitting right after still saves it.
+const SETTINGS_WRITE_DEBOUNCE: Duration = Duration::from_millis(400);
+
+/// Spawn the thread that owns debounced settings writes.
 ///
 /// Coalescing matters more than latency here: a drag produces a message per
-/// frame, and only the last one is worth writing. The thread keeps the most
-/// recent value and writes once the stream goes quiet.
+/// frame and a tab switch rewrites the open/recent lists, and only the last
+/// value is worth writing. The thread keeps the most recent value and writes
+/// once the stream goes quiet.
 fn spawn_settings_writer() -> mpsc::Sender<AppSettings> {
     let (tx, rx) = mpsc::channel::<AppSettings>();
     thread::spawn(move || {
@@ -334,7 +348,7 @@ fn spawn_settings_writer() -> mpsc::Sender<AppSettings> {
             // Drain whatever else arrived while we were waiting, then wait for
             // a quiet gap before committing to disk.
             loop {
-                match rx.recv_timeout(WINDOW_SIZE_WRITE_DEBOUNCE) {
+                match rx.recv_timeout(SETTINGS_WRITE_DEBOUNCE) {
                     Ok(newer) => latest = newer,
                     Err(mpsc::RecvTimeoutError::Timeout) => break,
                     // Sender dropped: write what we have and stop.
@@ -354,7 +368,7 @@ fn spawn_settings_writer() -> mpsc::Sender<AppSettings> {
 
 impl GitSparkApp {
     pub fn new(settings: AppSettings, cx: &mut Context<Self>) -> Self {
-        let window_size_tx = Some(spawn_settings_writer());
+        let settings_tx = Some(spawn_settings_writer());
         let (tx, event_rx) = mpsc::channel();
         let event_pending = Arc::new(AtomicBool::new(false));
         let event_tx = NotifySender {
@@ -378,6 +392,7 @@ impl GitSparkApp {
             filters: FilterState::default(),
             messages: MessageState::new("Open a repository to get started.", error_message),
             repo_watch_generation: Arc::new(AtomicU64::new(0)),
+            repo_load_generation: Arc::new(AtomicU64::new(0)),
             watched_repo_path: None,
             pending_repo_load: None,
             event_tx,
@@ -427,7 +442,7 @@ impl GitSparkApp {
             render_count: 0,
             was_window_active: false,
             update_state: Default::default(),
-            window_size_tx,
+            settings_tx,
             pending_summary_focus: false,
             _automation: automation,
             menu_bar: None,

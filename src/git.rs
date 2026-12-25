@@ -1650,17 +1650,42 @@ impl GitClient {
         let tags = self.list_tags(repo_path).unwrap_or_default();
         let stash_count = self.stash_count(repo_path).unwrap_or(0);
         let remote_name = self.read_primary_remote(repo_path).unwrap_or(None);
-        let has_github_remote = remote_name
+        let remote_url = remote_name
             .as_deref()
-            .and_then(|remote| {
-                self.run_git_remote_url(repo_path, remote)
-                    .ok()
-                    .and_then(|url| normalize_github_remote_url(url.trim()))
-            })
-            .is_some();
+            .and_then(|remote| self.run_git_remote_url(repo_path, remote).ok())
+            .map(|url| url.trim().to_string())
+            .unwrap_or_default();
+        let has_github_remote = normalize_github_remote_url(&remote_url).is_some();
         let last_fetched = self.read_last_fetched(repo_path);
         // Listed here, on the worker thread, so the UI never blocks for it.
         let worktrees = self.list_worktrees(repo_path).unwrap_or_default();
+
+        // These reads used to run on the UI thread in `adopt_snapshot`: a
+        // dozen `git config` processes plus the operation/stash probes every
+        // time a snapshot landed, which made switching tabs visibly freeze.
+        let mut meta_errors = Vec::new();
+        let global_identity = self.read_global_identity().unwrap_or_else(|err| {
+            meta_errors.push(format!("Could not load global Git config: {err:#}"));
+            GitIdentity::default()
+        });
+        let identity = self.read_identity(repo_path).unwrap_or_else(|err| {
+            meta_errors.push(format!("Could not load git config: {err:#}"));
+            GitIdentity::default()
+        });
+        let local_identity = self.read_local_identity(repo_path).unwrap_or_else(|err| {
+            meta_errors.push(format!("Could not load local Git config: {err:#}"));
+            GitIdentity::default()
+        });
+        let ignored_files_text = self.read_gitignore(repo_path).unwrap_or_else(|err| {
+            meta_errors.push(format!("Could not load ignored files: {err:#}"));
+            String::new()
+        });
+        let operation = self.operation_state(repo_path).unwrap_or(None);
+        let stash_files = if stash_count > 0 {
+            self.latest_stash_files(repo_path).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
 
         Ok(RepoSnapshot {
             worktrees,
@@ -1681,6 +1706,14 @@ impl GitClient {
             history,
             tags,
             stash_count,
+            global_identity,
+            identity,
+            local_identity,
+            ignored_files_text,
+            operation,
+            stash_files,
+            remote_url,
+            meta_errors,
         })
     }
 

@@ -46,9 +46,12 @@ pub fn save_settings(settings: &AppSettings) -> Result<()> {
 }
 
 pub fn push_recent_repo(settings: &mut AppSettings, path: impl Into<PathBuf>) {
+    // This runs on the UI thread for every tab switch. Canonicalising the
+    // whole recent list here took several filesystem calls per click; do the
+    // cheap spelling cleanup now and leave canonicalisation to save_settings.
     settings
         .recent_repos
-        .insert(0, normalize_repo_path(path.into()));
+        .insert(0, crate::repo_path::simplified(&path.into()));
     settings.recent_repos = dedupe_recent_repos(&settings.recent_repos);
 }
 
@@ -57,7 +60,7 @@ pub fn dedupe_recent_repos(paths: &[PathBuf]) -> Vec<PathBuf> {
     let mut seen = std::collections::HashSet::new();
 
     for path in paths {
-        let normalized = normalize_repo_path(path.clone());
+        let normalized = crate::repo_path::simplified(path);
         let key = path_key(&normalized);
         if seen.insert(key) {
             deduped.push(normalized);
@@ -70,6 +73,13 @@ pub fn dedupe_recent_repos(paths: &[PathBuf]) -> Vec<PathBuf> {
 }
 
 fn normalize_settings(mut settings: AppSettings) -> AppSettings {
+    // The background writer canonicalises the persisted copy; keep the stored
+    // paths in the same normal form git reports.
+    settings.recent_repos = settings
+        .recent_repos
+        .into_iter()
+        .map(normalize_repo_path)
+        .collect();
     settings.recent_repos = dedupe_recent_repos(&settings.recent_repos);
     // Older builds persisted the verbatim `\\?\C:\…` form for restored tabs.
     // Canonicalize them so the restored path matches what git resolves to.
