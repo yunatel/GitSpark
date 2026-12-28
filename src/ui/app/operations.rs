@@ -3229,21 +3229,21 @@ impl GitSparkApp {
         self.queue_settings_write();
     }
 
-    /// Store a width after a drag, in its already-constrained form so reversing
-    /// the pointer moves the edge immediately instead of through a dead zone.
+    /// Store a width after a drag, in its already-constrained form. Returns the
+    /// width actually accepted so the drag can detect an overshoot at a limit.
     pub(crate) fn commit_gd_toolbar_width(
         &mut self,
         handle: crate::ui::toolbar::GdResizeHandle,
         width: f32,
         window_width: f32,
         show_worktree: bool,
-    ) {
+    ) -> f32 {
         if handle == crate::ui::toolbar::GdResizeHandle::Sidebar
             && self.repository_display() != RepositoryDisplay::GitHubDesktop
         {
             let width = crate::ui::toolbar::tabs_sidebar_width(window_width, width);
             self.set_gd_toolbar_width(handle, width);
-            return;
+            return width;
         }
 
         let request = self
@@ -3254,7 +3254,9 @@ impl GitSparkApp {
             show_worktree,
             request,
         );
-        self.set_gd_toolbar_width(handle, widths.width(handle));
+        let width = widths.width(handle);
+        self.set_gd_toolbar_width(handle, width);
+        width
     }
 
     pub(crate) fn reset_gd_toolbar_width(

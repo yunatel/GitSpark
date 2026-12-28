@@ -643,6 +643,15 @@ The `Fetch origin` dropdown is left-aligned with the start of the network
 toolbar block in both Compact and GitHub Desktop menu modes, not with its
 caret.
 
+All toolbar pickers, including the command-block menu, are square in
+GitHub Desktop menu mode. In Compact mode only their bottom corners are
+rounded; top corners stay square, including on the Current branch panel.
+Panels with rounded corners clip their hover rows/backgrounds to the panel
+shape so a rectangular hover fill cannot leave a dot in a corner. The command
+block's left edge is the same coordinate as the dropdown's left edge in both
+layouts; the Tabs section divider occupies a real 1px layout slot rather than
+only painting over the boundary.
+
 ### 8.11 Text field
 
 Native GPUI `FocusHandle` + `on_key_down`, per `src/ui/text_field.rs`.

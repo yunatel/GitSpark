@@ -280,7 +280,11 @@ pub(super) fn render_repo_selector_panel(
             style.max_h(px(REPO_SELECTOR_MAX_HEIGHT))
         })
         .bg(theme::overlay_bg())
-        .rounded(theme::z(theme::CORNER_RADIUS))
+        // Compact dropdowns hang from the toolbar with rounded bottom corners
+        // only. GitHub Desktop's full-height foldouts are square.
+        .when(!fill_height, |style| {
+            style.rounded_b(theme::z(theme::CORNER_RADIUS))
+        })
         .border_1()
         .border_color(theme::border())
         .shadow_lg()

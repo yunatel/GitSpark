@@ -207,10 +207,15 @@ pub(super) fn render_worktree_selector_panel(
     v_flex()
         .w(px(PANEL_WIDTH))
         .bg(theme::overlay_bg())
-        .rounded(theme::z(theme::CORNER_RADIUS))
+        .when(!fill_height, |style| {
+            style.rounded_b(theme::z(theme::CORNER_RADIUS))
+        })
         .border_1()
         .border_color(theme::border())
         .shadow_lg()
+        // Hover fills are rectangular rows; clipping keeps them inside the
+        // rounded bottom corners instead of leaving a dot in the corner.
+        .overflow_hidden()
         .child(filter_bar)
         .child(
             div()

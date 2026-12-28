@@ -1380,7 +1380,17 @@ impl GitSparkApp {
                     .flex_none()
                     .w(px(toolbar::BRANCH_SECTION_WIDTH)),
             )
-            .child(toolbar::vertical_divider())
+            // The Divider paints as an absolute 1px line. Give it a real
+            // layout slot so the command block starts after that slot and the
+            // dropdown anchor (which includes this width) is exact.
+            .child(
+                div()
+                    .relative()
+                    .flex_none()
+                    .w(px(toolbar::SECTION_DIVIDER_WIDTH))
+                    .h_full()
+                    .child(toolbar::vertical_divider()),
+            )
             .child(
                 div()
                     .flex_none()
@@ -1697,12 +1707,14 @@ impl GitSparkApp {
                 cx.listener(|app, _event: &MouseDownEvent, window, cx| {
                     cx.stop_propagation();
                     app.gd_resize_last_x = Some(window.mouse_position().x / px(1.0));
+                    app.gd_resize_stuck = None;
                 }),
             )
             .on_click(cx.listener(move |app, event: &ClickEvent, _window, cx| {
                 if event.click_count() == 2 {
                     app.reset_gd_toolbar_width(handle);
                     app.gd_resize_last_x = None;
+                    app.gd_resize_stuck = None;
                     cx.notify();
                 }
             }))
@@ -1720,32 +1732,57 @@ impl GitSparkApp {
         cx: &mut Context<Self>,
     ) {
         let x = event.event.position.x / px(1.0);
+        let handle = event.drag(cx).handle;
+        let window_width = window.bounds().size.width / px(1.0);
+        let show_worktree = self.repo.snapshot.is_some() && self.repo.worktrees.len() > 1;
+        let tabs_sidebar = handle == crate::ui::toolbar::GdResizeHandle::Sidebar
+            && self.repository_display() != RepositoryDisplay::GitHubDesktop;
+        let current_width = if tabs_sidebar {
+            // Tabs keeps its right toolbar blocks in physical pixels, unlike
+            // the zoom-scaled GitHub Desktop layout.
+            self.tabs_sidebar_width(window_width)
+        } else {
+            self.gd_toolbar_widths(window_width, show_worktree)
+                .width(handle)
+        };
         let Some(previous_x) = self.gd_resize_last_x else {
             self.gd_resize_last_x = Some(x);
             return;
         };
+        let delta = if let Some((limit_x, at_max)) = self.gd_resize_stuck {
+            let reached_limit = if at_max { x <= limit_x } else { x >= limit_x };
+            if !reached_limit {
+                // The pointer is still beyond the width limit. Keep receiving
+                // the drag, but do not move the edge until it comes back to
+                // the place where the limit was reached.
+                self.gd_resize_last_x = Some(x);
+                return;
+            }
+            self.gd_resize_stuck = None;
+            x - limit_x
+        } else {
+            x - previous_x
+        };
         self.gd_resize_last_x = Some(x);
-        let delta = x - previous_x;
         if delta == 0.0 {
             return;
         }
 
-        let handle = event.drag(cx).handle;
-        let window_width = window.bounds().size.width / px(1.0);
-        let show_worktree = self.repo.snapshot.is_some() && self.repo.worktrees.len() > 1;
-        let width = if handle == crate::ui::toolbar::GdResizeHandle::Sidebar
-            && self.repository_display() != RepositoryDisplay::GitHubDesktop
-        {
-            // Tabs keeps its right toolbar blocks in physical pixels, unlike
-            // the zoom-scaled GitHub Desktop layout.
-            self.tabs_sidebar_width(window_width) + delta
+        let width = if tabs_sidebar {
+            current_width + delta
         } else {
             let delta = delta / self.zoom_factor();
-            self.gd_toolbar_widths(window_width, show_worktree)
-                .width(handle)
-                + delta
+            current_width + delta
         };
-        self.commit_gd_toolbar_width(handle, width, window_width, show_worktree);
+        let committed =
+            self.commit_gd_toolbar_width(handle, width, window_width, show_worktree);
+        if committed > width + 0.001 {
+            // Below the minimum: remember where the pointer was when the
+            // handle stopped instead of letting reverse movement jump it.
+            self.gd_resize_stuck = Some((x + (committed - width), false));
+        } else if committed < width - 0.001 {
+            self.gd_resize_stuck = Some((x - (width - committed), true));
+        }
         cx.notify();
     }
 
@@ -4479,7 +4516,12 @@ fn render_toolbar_selector_overlay(
                 app.repo.pending_cherry_pick_oid = None;
                 cx.notify();
             }));
-        let panel = branch_selector::render_branch_selector_panel(app, branch_filter_focused, cx)
+        let panel = branch_selector::render_branch_selector_panel(
+            app,
+            branch_filter_focused,
+            open_menu_full_height,
+            cx,
+        )
             .id("branch-selector-panel")
             .on_click(|_evt, _win, cx| cx.stop_propagation())
             .absolute()
@@ -4543,7 +4585,11 @@ fn render_toolbar_selector_overlay(
                 app.nav.show_network_dropdown = false;
                 cx.notify();
             }));
-        let panel = dialogs::render_network_dropdown_panel(app, cx)
+        let panel = dialogs::render_network_dropdown_panel(
+            app,
+            !open_menu_full_height,
+            cx,
+        )
             .id("network-dropdown-panel")
             .on_click(|_evt, _win, cx| cx.stop_propagation())
             .absolute()

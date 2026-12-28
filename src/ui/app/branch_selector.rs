@@ -20,6 +20,7 @@ enum BranchListItem {
 pub(super) fn render_branch_selector_panel(
     app: &GitSparkApp,
     branch_filter_focused: bool,
+    fill_height: bool,
     cx: &mut Context<GitSparkApp>,
 ) -> Div {
     let snapshot = app.repo.snapshot.as_ref();
@@ -63,6 +64,10 @@ pub(super) fn render_branch_selector_panel(
     v_flex()
         .size_full()
         .bg(theme::panel_bg())
+        .when(!fill_height, |style| {
+            style.rounded_b(theme::z(theme::CORNER_RADIUS))
+        })
+        .overflow_hidden()
         .child(filter_bar)
         .child(
             div()

@@ -335,6 +335,10 @@ pub struct GitSparkApp {
     /// payload identifies the handle; applying relative deltas keeps the
     /// gesture stable even when the layout re-clamps the width mid-drag.
     gd_resize_last_x: Option<f32>,
+    /// A drag that overshot a width limit: `(pointer_x_at_the_limit, at_max)`.
+    /// While the pointer stays beyond that limit the handle does not move; on
+    /// the way back it resumes only when it reaches this position again.
+    gd_resize_stuck: Option<(f32, bool)>,
 }
 
 /// Short debounce before starting a repository load.
@@ -465,6 +469,7 @@ impl GitSparkApp {
             menu_bar: None,
             menu_bar_availability: None,
             gd_resize_last_x: None,
+            gd_resize_stuck: None,
         };
 
         // Register zoom actions at the window level so they work regardless of focus

@@ -128,6 +128,7 @@ pub(super) fn render_active_dialog(
 
 pub(super) fn render_network_dropdown_panel(
     app: &GitSparkApp,
+    bottom_rounded: bool,
     cx: &mut Context<GitSparkApp>,
 ) -> Div {
     let snapshot = app.repo.snapshot.as_ref();
@@ -143,8 +144,11 @@ pub(super) fn render_network_dropdown_panel(
         .bg(theme::panel_bg())
         .border_1()
         .border_color(theme::toolbar_button_border())
-        .rounded_b(theme::z(theme::CORNER_RADIUS))
+        .when(bottom_rounded, |style| {
+            style.rounded_b(theme::z(theme::CORNER_RADIUS))
+        })
         .shadow_lg()
+        .overflow_hidden()
         .child(
             h_flex()
                 .id("net-fetch")

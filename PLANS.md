@@ -615,3 +615,37 @@ Add a dedicated tab-counter background token matching GitHub Desktop's light
 `render_interactive_tab_bar`. Keep `toolbar_badge_bg()` for the toolbar network
 badges and tags. Check the tab headers in both themes and the light/dark arms,
 including zero and 300+ counts.
+
+## 17. Grid splitter should keep capture when the pointer overshoots a limit
+
+**Status:** Implemented on `feat/gd-toolbar-layout`.
+
+When a sidebar or toolbar-block splitter reaches its minimum or maximum while
+the mouse button is still held, the drag must not lose focus in the now
+unreachable area and must stop trying to move the boundary. Moving the pointer
+back must not move the splitter immediately: the drag resumes only once the
+pointer reaches the boundary position where the limit was first hit. The same
+sticky-limit behavior applies to both sidebar and right toolbar-block handles,
+including zoomed and Tabs layouts. Do not let the pointer overshoot produce a
+jump or a dead zone after the pointer is back inside the movable range.
+
+## 18. Toolbar dropdown corners and command-block alignment
+
+**Status:** Implemented on `feat/gd-toolbar-layout`.
+
+Normalize all toolbar pickers — Current repository, Current worktree, Current
+branch and the command-block menu — around the Dropdown Menus preference:
+
+In **GitHub Desktop** menu mode every toolbar picker is square: no rounded
+corners anywhere. In **Compact** mode rounded corners are allowed only on the
+bottom edge; top corners stay square. This applies to Current Branch as well,
+which previously stayed fully square, while the other panels were rounded on
+all corners.
+
+Where a panel is rounded, clip its hover rows/backgrounds to the panel shape
+so hovering an item cannot leave a small dot in a rounded corner. The command
+block menu (`Fetch origin` / `Pull origin` / `Push origin`) must have its left
+edge exactly aligned with the start of that block in both menu modes and both
+toolbar layouts, not with its caret and not one pixel to the right. In Tabs the
+vertical divider must occupy its 1px layout slot so the block position and the
+dropdown anchor use the same coordinate.

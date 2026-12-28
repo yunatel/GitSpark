@@ -58,6 +58,18 @@
 
 ### Fixed
 
+- **Splitter drags stay stuck at their limit until the pointer comes back.**
+  Dragging a sidebar or toolbar-block edge past its minimum or maximum keeps
+  the drag active and stops moving the boundary. Reverse movement resumes only
+  when the pointer reaches the position where the limit was reached, so the
+  splitter no longer jumps or moves while the pointer is still outside the
+  movable range.
+- **Toolbar picker corners and command-block alignment.** In GitHub Desktop
+  menu mode all toolbar pickers are square; in Compact mode only their bottom
+  corners are rounded. Hover backgrounds are clipped to the panel shape, so
+  no dot appears in a rounded corner. The command-block menu now starts
+  exactly at the block's left boundary in both layouts, including the Tabs
+  divider's 1px layout slot.
 - **The Current Worktree picker no longer paints under the panel splitter.**
   The dropdown is mounted above the resizable panels, Escape closes it and
   returns focus to the Current Worktree toolbar control.
