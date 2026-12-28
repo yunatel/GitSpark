@@ -574,3 +574,20 @@ repository, tab order, selected worktree, branch or pending network operation
 when switching. Keep the existing tabs as the default for now. Check both
 layouts in light/dark themes and at narrow widths, and keep stable automation
 IDs for the blocks and their menus.
+
+## 16. Changes tab count badge has the wrong background in GitHub Desktop light theme
+
+**Status:** Open
+
+In GitHub Desktop's light theme the Changes tab count bubble uses
+`--tab-bar-count-background-color: $gray-200` (#e1e4e8) with the normal text
+color. GitSpark's Changes tab currently reuses `theme::toolbar_badge_bg()`,
+whose GitHub Desktop light arm is #586069 — the toolbar ahead/behind badge
+color, not the tab counter color — so the count bubble is too dark against the
+light tab bar.
+
+Add a dedicated tab-counter background token matching GitHub Desktop's light
+(#e1e4e8) and dark (#444d56) values and use it for the Changes count bubble in
+`render_interactive_tab_bar`. Keep `toolbar_badge_bg()` for the toolbar network
+badges and tags. Check the tab headers in both themes and the light/dark arms,
+including zero and 300+ counts.
