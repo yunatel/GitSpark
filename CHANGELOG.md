@@ -33,13 +33,13 @@
   dialog.** Bring first tries a plain checkout; when local changes would be
   overwritten, GitSpark saves them in a temporary stash, switches and reapplies
   them. A failed switch restores the stash, an existing GitSpark stash is not
-  replaced, and a modified file that exists only on the source branch is
-  carried to the target as a new unstaged file. Other re-apply conflicts leave
-  the changes in the stash on the source branch while the warning explains
-  what happened. Failures before the branch changes keep the Switch Branch
-  dialog open with the error visible and focused instead of reopening as if
-  the button did nothing; this also covers stash failures in "Leave my
-  changes".
+  replaced, and the temporary stash is associated with the target branch. A
+  conflicting re-apply — for example a modified file that exists only on the
+  source branch — leaves the conflict and the stash visible on the new branch
+  for manual resolution, as in GitHub Desktop; the warning explains what
+  happened. Failures before the branch changes keep the Switch Branch dialog
+  open with the error visible and focused instead of reopening as if the
+  button did nothing; this also covers stash failures in "Leave my changes".
 - **Adding a local repository no longer crashes when a background task
   finishes.** The native folder picker used to run synchronously on the UI
   thread. If a repository load or the update check completed while the picker

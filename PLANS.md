@@ -283,15 +283,15 @@ Implementation: `GitClient::switch_branch_with_changes` now returns a
 `BranchSwitchOutcome`. Bring first tries a plain switch; only when that fails
 because local changes would be overwritten does it create a temporary stash
 (without replacing an existing GitSpark stash), switch and pop that stash by
-SHA. A failed switch restores the stash. If restoring after a successful
-switch conflicts or otherwise fails, the branch stays switched, the dialog
-closes and the warning says the changes remain in the stash; Leave failures
-after the stash was created behave the same way. Failures before any mutation
-keep the dialog open with the error inside it, and the error receives focus.
-When every restore conflict is a modified file that exists only on the source
-branch and is absent from the target, GitSpark carries those files over as
-unstaged new files and drops the temporary stash. Mixed or content conflicts
-are still left for manual resolution.
+SHA. As in GitHub Desktop, the temporary stash is associated with the target
+branch, so a conflicting pop (for example a file that exists only on the
+source branch) leaves the conflict and the stash visible on the new branch for
+manual resolution. A failed switch restores the stash. If restoring after a
+successful switch conflicts or otherwise fails, the branch stays switched, the
+dialog closes and the warning says the changes remain in the stash; Leave
+failures after the stash was created behave the same way. Failures before any
+mutation keep the dialog open with the error inside it, and the error receives
+focus.
 
 Relevant code: `switch_branch_with_changes` and `stash_and_switch_branch` in
 `src/ui/app/operations.rs`, `AppEvent::BranchSwitchWithChanges` in
