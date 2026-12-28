@@ -955,7 +955,7 @@ impl GitSparkApp {
     }
 
     fn automation_snapshot(&self) -> AutomationSnapshot {
-        let gd_widths = self.gd_toolbar_widths(
+        let gd_widths = self.gd_display_widths(
             self.settings.window_size.width,
             self.repo.snapshot.is_some() && self.repo.worktrees.len() > 1,
         );

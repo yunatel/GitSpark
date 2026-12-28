@@ -145,7 +145,7 @@ impl Render for GitSparkApp {
         let worktree_toolbar_visible =
             !gd_layout || (self.repo.snapshot.is_some() && self.repo.worktrees.len() > 1);
         let gd_widths = self
-            .gd_toolbar_widths(window_width, worktree_toolbar_visible)
+            .gd_display_widths(window_width, worktree_toolbar_visible)
             .scaled(zoom_factor);
         let gd_handle_width =
             crate::ui::toolbar::GD_TOOLBAR_RESIZE_HANDLE_WIDTH * zoom_factor;

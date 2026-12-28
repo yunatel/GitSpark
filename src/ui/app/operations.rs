@@ -3200,6 +3200,20 @@ impl GitSparkApp {
         )
     }
 
+    pub(crate) fn gd_display_widths(
+        &self,
+        window_width: f32,
+        show_worktree: bool,
+    ) -> crate::ui::toolbar::GdToolbarWidths {
+        let base = self.gd_toolbar_widths(window_width, show_worktree);
+        let logical_window_width = window_width / self.zoom_factor();
+        crate::ui::toolbar::fill_gd_right_toolbar(
+            base,
+            logical_window_width - base.sidebar,
+            show_worktree,
+        )
+    }
+
     pub(crate) fn zoom_factor(&self) -> f32 {
         self.rem_size / super::DEFAULT_REM_SIZE
     }
