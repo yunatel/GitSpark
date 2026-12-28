@@ -61,6 +61,11 @@
 
 ### Fixed
 
+- **The Changes/History/Stash workspace no longer collapses to a narrow diff
+  pane when the right column is wide.** The single-pane workspace branches no
+  longer route through the two-pane workspace splitter, and the diff workspace
+  relies on flex stretch instead of a percentage width that could resolve to
+  content width. The diff header and rows now fill the full right column.
 - **Splitter drags stay stuck at their limit until the pointer comes back.**
   Dragging a sidebar or toolbar-block edge past its minimum or maximum keeps
   the drag active and stops moving the boundary. Reverse movement resumes only

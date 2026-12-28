@@ -3793,11 +3793,7 @@ impl GitSparkApp {
         let sidebar_tab = self.nav.sidebar_tab;
 
         if self.repo.snapshot.is_none() {
-            return h_resizable("workspace-panels")
-                .child(
-                    resizable_panel()
-                        .child(crate::ui::sidebar::render_no_repository_state(&view, cx)),
-                )
+            return crate::ui::sidebar::render_no_repository_state(&view, cx)
                 .into_any_element();
         }
 
@@ -3840,18 +3836,15 @@ impl GitSparkApp {
             let behind = snapshot.map(|s| s.repo.behind).unwrap_or(0);
             let remote = snapshot.and_then(|s| s.repo.remote_name.as_deref());
             let has_github_remote = snapshot.map(|s| s.repo.has_github_remote).unwrap_or(false);
-            let content = h_resizable("workspace-panels")
-                .child(
-                    resizable_panel().child(crate::ui::sidebar::render_no_changes_state(
-                        &view,
-                        ahead,
-                        behind,
-                        remote,
-                        has_github_remote,
-                        cx,
-                    )),
-                )
-                .into_any_element();
+            let content = crate::ui::sidebar::render_no_changes_state(
+                &view,
+                ahead,
+                behind,
+                remote,
+                has_github_remote,
+                cx,
+            )
+            .into_any_element();
             return self.render_workspace_with_operation(content, cx);
         }
 
@@ -3871,7 +3864,7 @@ impl GitSparkApp {
             let file_list = self.render_commit_file_list(diffs, selected_file, sidebar_tab, cx);
 
             let content = v_flex()
-                .size_full()
+                .flex_1()
                 .min_h_0()
                 .child(commit_header)
                 .child(
@@ -3902,22 +3895,23 @@ impl GitSparkApp {
                 .into_any_element();
             self.render_workspace_with_operation(content, cx)
         } else {
-            let content = h_resizable("workspace-panels")
-                .child(
-                    resizable_panel().child(crate::ui::workspace::render_workspace(
-                        self.repo_path(),
-                        selected_file,
-                        selected_diff,
-                        self.nav.diff_options.hide_whitespace_changes,
-                        self.nav.diff_options.show_side_by_side,
-                        self.nav.show_diff_options_menu,
-                        &self.selection.selected_diff_lines,
-                        Some(&view),
-                        &self.diff_list_changes,
-                        self.tab_size(),
-                    )),
-                )
-                .into_any_element();
+            // Changes has no file-list pane beside the diff. A one-panel
+            // `h_resizable` was keeping a content-sized pane and leaving the
+            // rest of the right column empty; render the workspace directly so
+            // it fills the remaining column.
+            let content = crate::ui::workspace::render_workspace(
+                self.repo_path(),
+                selected_file,
+                selected_diff,
+                self.nav.diff_options.hide_whitespace_changes,
+                self.nav.diff_options.show_side_by_side,
+                self.nav.show_diff_options_menu,
+                &self.selection.selected_diff_lines,
+                Some(&view),
+                &self.diff_list_changes,
+                self.tab_size(),
+            )
+            .into_any_element();
             self.render_workspace_with_operation(content, cx)
         }
     }
@@ -3934,7 +3928,7 @@ impl GitSparkApp {
         let file_list = self.render_commit_file_list(diffs, selected_file, SidebarTab::Changes, cx);
 
         let content = v_flex()
-            .size_full()
+            .flex_1()
             .min_h_0()
             .child(header)
             .child(
