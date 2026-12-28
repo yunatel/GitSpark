@@ -78,6 +78,29 @@ impl MenuDisplay {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum MenuBackdrop {
+    #[default]
+    Off,
+    GitHubDesktop,
+}
+
+impl MenuBackdrop {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            MenuBackdrop::Off => "off",
+            MenuBackdrop::GitHubDesktop => "github-desktop",
+        }
+    }
+
+    pub fn from_str(value: &str) -> Self {
+        match value {
+            "github-desktop" => MenuBackdrop::GitHubDesktop,
+            _ => MenuBackdrop::Off,
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum MainTab {
     Workspace,

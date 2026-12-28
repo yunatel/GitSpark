@@ -9,7 +9,7 @@ use std::{env, process::Command};
 use gpui::prelude::FluentBuilder as _;
 use gpui::*;
 use gpui_component::button::{Button, ButtonCustomVariant, ButtonVariants};
-use gpui_component::resizable::{h_resizable, resizable_panel};
+use gpui_component::resizable::{ResizableState, h_resizable, resizable_panel};
 use gpui_component::scroll::ScrollableElement;
 use gpui_component::tag::Tag;
 use gpui_component::{Disableable, Icon, IconName, Sizable, h_flex, v_flex};
@@ -39,8 +39,8 @@ use crate::ui::settings_modal::{self, SettingsField, SettingsModalState};
 use crate::ui::stash_file_list::render_stash_file_list;
 use crate::ui::theme;
 use crate::ui::ui_state::{
-    ActiveDialog, BranchSelectorMode, FilterState, MenuDisplay, MessageState, NavState,
-    OpenRouterModelsState, RepositoryDisplay, SettingsScope, SidebarTab, ToastState,
+    ActiveDialog, BranchSelectorMode, FilterState, MenuBackdrop, MenuDisplay, MessageState,
+    NavState, OpenRouterModelsState, RepositoryDisplay, SettingsScope, SidebarTab, ToastState,
 };
 
 mod branch_dialogs;
@@ -331,6 +331,7 @@ pub struct GitSparkApp {
     /// enabled/disabled menu state changes; macOS keeps the system menu bar.
     pub(crate) menu_bar: Option<Entity<crate::ui::titlebar::MenuBar>>,
     pub(crate) menu_bar_availability: Option<crate::MenuAvailability>,
+    main_panels: Entity<ResizableState>,
 }
 
 /// Short debounce before starting a repository load.
@@ -460,6 +461,7 @@ impl GitSparkApp {
             _automation: automation,
             menu_bar: None,
             menu_bar_availability: None,
+            main_panels: cx.new(|_| ResizableState::default()),
         };
 
         // Register zoom actions at the window level so they work regardless of focus

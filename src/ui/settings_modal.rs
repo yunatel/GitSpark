@@ -12,7 +12,9 @@ use crate::models::{AiProvider, RemoteModelOption};
 use crate::ui::app::{GitSparkApp, SettingsAction, ToolbarAction};
 use crate::ui::ids::stable_id_slug;
 use crate::ui::theme;
-use crate::ui::ui_state::{MenuDisplay, OpenRouterModelsState, RepositoryDisplay, SettingsSection};
+use crate::ui::ui_state::{
+    MenuBackdrop, MenuDisplay, OpenRouterModelsState, RepositoryDisplay, SettingsSection,
+};
 
 const SETTINGS_MODAL_MARGIN: f32 = 16.0;
 const SETTINGS_MODAL_MIN_WIDTH: f32 = 720.0;
@@ -881,6 +883,7 @@ fn render_appearance_section(
     let current_family = theme::theme_family();
     let current_repository_display = app.repository_display();
     let current_menu_display = app.menu_display();
+    let current_menu_backdrop = app.menu_backdrop();
 
     v_flex()
         .w_full()
@@ -913,6 +916,39 @@ fn render_appearance_section(
                             "settings-theme-family-github-desktop",
                             theme::ThemeFamily::GitHubDesktop,
                             current_family == theme::ThemeFamily::GitHubDesktop,
+                            cx,
+                        )),
+                ),
+        )
+        .child(
+            v_flex()
+                .w_full()
+                .gap(theme::z(10.0))
+                .child(render_field_label(
+                    "Menu Backdrop",
+                    Some("Dim the content behind an open toolbar menu."),
+                ))
+                .child(
+                    h_flex()
+                        .w_full()
+                        .gap(theme::z(12.0))
+                        .items_start()
+                        .child(render_appearance_choice(
+                            "settings-menu-backdrop-off",
+                            "Off",
+                            "Toolbar menus keep the transparent backdrop.",
+                            current_menu_backdrop == MenuBackdrop::Off,
+                            |app, cx| app.set_menu_backdrop(MenuBackdrop::Off, cx),
+                            cx,
+                        ))
+                        .child(render_appearance_choice(
+                            "settings-menu-backdrop-github-desktop",
+                            "GitHub Desktop",
+                            "Dim the content behind an open toolbar menu: 40% black in light mode, 50% in dark mode.",
+                            current_menu_backdrop == MenuBackdrop::GitHubDesktop,
+                            |app, cx| {
+                                app.set_menu_backdrop(MenuBackdrop::GitHubDesktop, cx)
+                            },
                             cx,
                         )),
                 ),
@@ -1013,7 +1049,7 @@ fn render_appearance_section(
                         .child(render_appearance_choice(
                             "settings-menu-display-github-desktop",
                             "GitHub Desktop",
-                            "Current repository, Current worktree and Current branch open to the bottom of the window. Fetch origin stays content-sized.",
+                            "Current repository, Current worktree and Current branch open down to the status bar. Fetch origin stays content-sized.",
                             current_menu_display == MenuDisplay::GitHubDesktop,
                             |app, cx| app.set_menu_display(MenuDisplay::GitHubDesktop, cx),
                             cx,

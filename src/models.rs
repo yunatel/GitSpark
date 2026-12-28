@@ -442,6 +442,10 @@ pub struct AppSettings {
     /// worktree and branch; the network menu stays content-sized).
     #[serde(default)]
     pub menu_display: Option<String>,
+    /// Backdrop behind an open toolbar menu: "off" (transparent) or
+    /// "github-desktop" (the same dim used by GitHub Desktop foldouts).
+    #[serde(default)]
+    pub menu_backdrop: Option<String>,
     /// Repositories open as tabs, in strip order.
     ///
     /// Distinct from `recent_repos`, which is a history of everything ever
@@ -477,6 +481,7 @@ impl Default for AppSettings {
             theme_family: None,
             repository_display: None,
             menu_display: None,
+            menu_backdrop: None,
             open_repos: Vec::new(),
             active_repo: None,
             tab_size: None,

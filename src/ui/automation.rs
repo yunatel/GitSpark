@@ -26,8 +26,8 @@ use crate::ui::ids::stable_id_slug;
 use crate::ui::settings_modal::SettingsField;
 use crate::ui::theme;
 use crate::ui::ui_state::{
-    ActiveDialog, BranchSelectorMode, MenuDisplay, OpenRouterModelsState, RepositoryDisplay,
-    SettingsScope, SettingsSection, SidebarTab,
+    ActiveDialog, BranchSelectorMode, MenuBackdrop, MenuDisplay, OpenRouterModelsState,
+    RepositoryDisplay, SettingsScope, SettingsSection, SidebarTab,
 };
 
 const DEFAULT_ADDR: &str = "127.0.0.1:7878";
@@ -417,6 +417,7 @@ struct AutomationSnapshot {
     show_network_dropdown: bool,
     repository_display: String,
     menu_display: String,
+    menu_backdrop: String,
     active_dialog: String,
     network_action: Option<String>,
     ai_in_flight: bool,
@@ -660,6 +661,7 @@ enum AutomationNodeAction {
     SetThemeFamily(theme::ThemeFamily),
     SetRepositoryDisplay(RepositoryDisplay),
     SetMenuDisplay(MenuDisplay),
+    SetMenuBackdrop(MenuBackdrop),
     ShowWorktreeSelector(bool),
     PruneWorktrees,
     ShowOpenRouterModelPicker,
@@ -1055,6 +1057,7 @@ impl GitSparkApp {
                 && self.network_dropdown_available(),
             repository_display: self.repository_display().as_str().to_string(),
             menu_display: self.menu_display().as_str().to_string(),
+            menu_backdrop: self.menu_backdrop().as_str().to_string(),
             active_dialog: active_dialog_name(&self.nav.active_dialog).to_string(),
             network_action: self.network.active_action.map(network_action_name),
             ai_in_flight: self.commit.ai_in_flight,
@@ -3395,6 +3398,9 @@ impl GitSparkApp {
             AutomationNodeAction::SetMenuDisplay(display) => {
                 self.set_menu_display(display, cx);
             }
+            AutomationNodeAction::SetMenuBackdrop(backdrop) => {
+                self.set_menu_backdrop(backdrop, cx);
+            }
             AutomationNodeAction::ShowOpenRouterModelPicker => {
                 self.settings_modal.show_model_picker = true;
                 self.ensure_openrouter_models(cx);
@@ -4220,6 +4226,30 @@ fn settings_automation_nodes(app: &GitSparkApp) -> Vec<AutomationNode> {
                         Some(AutomationNodeAction::SetMenuDisplay(display)),
                     )
                     .selected(display == current_menu_display),
+                );
+            }
+            let current_menu_backdrop = app.menu_backdrop();
+            for (backdrop, id, label) in [
+                (
+                    MenuBackdrop::Off,
+                    "settings-menu-backdrop-off",
+                    "Off",
+                ),
+                (
+                    MenuBackdrop::GitHubDesktop,
+                    "settings-menu-backdrop-github-desktop",
+                    "GitHub Desktop",
+                ),
+            ] {
+                nodes.push(
+                    automation_node(
+                        id,
+                        AutomationRole::Button,
+                        Some(id),
+                        Some(label),
+                        Some(AutomationNodeAction::SetMenuBackdrop(backdrop)),
+                    )
+                    .selected(backdrop == current_menu_backdrop),
                 );
             }
         }

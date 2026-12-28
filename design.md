@@ -608,10 +608,18 @@ would make the panel open empty and fill in late.
 The Appearance **Dropdown Menus** setting controls picker geometry
 independently of the toolbar layout. **Compact** (default) keeps the capped
 panels. **GitHub Desktop** opens Current repository, Current worktree and
-Current branch down to the bottom of the window; the Fetch origin menu stays
-content-sized because it is a multi-option menu rather than a foldout. The
-Current Worktree overlay is mounted at the window root so it always paints
-above the resizable-panel splitter.
+Current branch down to the status bar, which stays visible; the Fetch origin
+menu stays content-sized because it is a multi-option menu rather than a
+foldout. When Repository Display is also GitHub Desktop, the Current
+repository dropdown is as wide as the Changes/History sidebar. In the Tabs
+layout, or in Compact menu mode, it keeps its fixed width.
+
+The Appearance **Menu Backdrop** setting dims the content behind any open
+toolbar picker when set to GitHub Desktop — 40% black in the light arm and
+50% in the dark arm, matching GitHub Desktop's foldout overlay. Off (default)
+keeps the transparent backdrop. All toolbar pickers are mounted at the window
+root so their panels and this backdrop paint above the resizable-panel
+splitter, and they end above the status bar.
 
 ### 8.11 Text field
 

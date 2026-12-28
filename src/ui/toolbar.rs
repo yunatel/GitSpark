@@ -24,18 +24,6 @@ pub const NETWORK_SECTION_WIDTH: f32 = 231.0;
 pub const SECTION_DIVIDER_WIDTH: f32 = 1.0;
 pub const NETWORK_DROPDOWN_WIDTH: f32 = 300.0;
 
-/// Left edge of the network section, for anchoring its dropdown.
-///
-/// The branch and network sections are the only two children of the RIGHT
-/// resizable panel — the worktree section lives in the left one, an entirely
-/// separate positioned ancestor, since the panels were split. This used to
-/// also add the worktree section's width, back when all three sections sat
-/// in one row and the offset was measured from the window's own left edge
-/// instead of the right panel's.
-pub fn network_dropdown_left_offset() -> f32 {
-    BRANCH_SECTION_WIDTH + SECTION_DIVIDER_WIDTH
-}
-
 // ---------------------------------------------------------------------------
 // Icon source — either a built-in IconName or a custom SVG path
 // ---------------------------------------------------------------------------

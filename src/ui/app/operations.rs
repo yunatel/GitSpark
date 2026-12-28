@@ -3147,6 +3147,31 @@ impl GitSparkApp {
         cx.notify();
     }
 
+    pub fn menu_backdrop(&self) -> MenuBackdrop {
+        self.settings
+            .menu_backdrop
+            .as_deref()
+            .map(MenuBackdrop::from_str)
+            .unwrap_or_default()
+    }
+
+    pub fn set_menu_backdrop(&mut self, backdrop: MenuBackdrop, cx: &mut Context<Self>) {
+        self.settings.menu_backdrop = Some(backdrop.as_str().to_string());
+        self.close_toolbar_overlays();
+        self.persist_settings();
+        cx.notify();
+    }
+
+    /// The scrim behind an open toolbar menu. GitHub Desktop uses 40% black
+    /// in its light arm and 50% in its dark arm.
+    pub fn menu_backdrop_color(&self) -> gpui::Hsla {
+        if self.menu_backdrop() == MenuBackdrop::GitHubDesktop {
+            theme::toolbar_overlay_scrim()
+        } else {
+            gpui::transparent_black()
+        }
+    }
+
     fn close_toolbar_overlays(&mut self) {
         self.nav.show_repo_selector = false;
         self.nav.show_worktree_selector = false;

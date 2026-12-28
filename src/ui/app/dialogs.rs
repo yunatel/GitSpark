@@ -126,45 +126,6 @@ pub(super) fn render_active_dialog(
         )
 }
 
-pub(super) fn render_network_dropdown_overlay(
-    app: &GitSparkApp,
-    left_offset: f32,
-    cx: &mut Context<GitSparkApp>,
-) -> Div {
-    let backdrop = div()
-        .id("network-dropdown-backdrop")
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full()
-        .on_click(cx.listener(|app, _evt, _win, cx| {
-            app.nav.show_network_dropdown = false;
-            cx.stop_propagation();
-            cx.notify();
-        }));
-
-    let panel = render_network_dropdown_panel(app, cx)
-        .id("network-dropdown-panel")
-        .on_click(|_evt, _win, cx| cx.stop_propagation());
-
-    // Position using h_flex: spacer pushes panel to align under the network section
-    let positioned = h_flex()
-        .absolute()
-        .top(theme::z(theme::TOOLBAR_HEIGHT))
-        .left_0()
-        .w_full()
-        .child(div().flex_none().w(px(left_offset)))
-        .child(panel);
-
-    div()
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full()
-        .child(backdrop)
-        .child(positioned)
-}
-
 pub(super) fn render_network_dropdown_panel(
     app: &GitSparkApp,
     cx: &mut Context<GitSparkApp>,

@@ -14,8 +14,15 @@
 - **Choose how toolbar dropdowns open.** Settings ▸ Appearance has a Dropdown
   Menus preference: Compact keeps the current capped picker sizes, while
   GitHub Desktop extends Current repository, Current worktree and Current
-  branch to the bottom of the window and leaves the Fetch origin menu
-  content-sized, matching GitHub Desktop.
+  branch down to the status bar (which stays visible) and leaves the Fetch
+  origin menu content-sized, matching GitHub Desktop. When Repository Display
+  is also GitHub Desktop, the Current repository dropdown matches the
+  Changes/History sidebar width; in the Tabs layout, or in Compact mode, its
+  width stays fixed.
+- **Optional menu backdrop dimming.** Settings ▸ Appearance adds a Menu
+  Backdrop preference. Off keeps the transparent backdrop; GitHub Desktop dims
+  the content behind any open toolbar menu with the same 40% black (light) and
+  50% black (dark) scrim used by GitHub Desktop foldouts.
 - **GitHub Desktop as a second theme family.** Settings ▸ Appearance now picks
   a theme family (Zed One or GitHub Desktop) independently of the
   Light / Dark / System appearance. The GitHub Desktop family uses that app's

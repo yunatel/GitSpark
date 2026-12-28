@@ -556,8 +556,17 @@ Appearance also gets an independent **Dropdown Menus** preference:
 
 - **Compact** keeps the existing capped picker heights (the default).
 - **GitHub Desktop** makes `Current repository`, `Current worktree` and
-  `Current branch` open to the bottom of the window; `Fetch origin` stays
-  content-sized because it is a multi-option menu, not a foldout.
+  `Current branch` open down to the status bar, which stays visible; `Fetch
+  origin` stays content-sized because it is a multi-option menu, not a foldout.
+  In this mode, when Repository Display is also GitHub Desktop, the
+  `Current repository` dropdown is exactly as wide as the Changes/History
+  sidebar. In Tabs layout, or in Compact menu mode, it keeps its current fixed
+  width.
+
+Appearance also gets an independent **Menu Backdrop** preference: **Off**
+keeps the transparent backdrop (the default), while **GitHub Desktop** dims
+the content behind any open toolbar menu. The dimming matches GitHub Desktop:
+40% black in the light arm and 50% black in the dark arm.
 
 The two representations must expose the same repository tabs, worktree,
 branch and network actions with the same state, without changing the active
