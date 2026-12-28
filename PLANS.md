@@ -529,3 +529,24 @@ the full filesystem path and the relative path is relative to the repository
 root with the platform's separators, and cover both actions with automation
 or unit tests that read the clipboard back. Check the labels in
 `src/ui/labels.rs` and keep the existing automation actions in sync.
+
+## 15. Choose between repository tabs and GitHub Desktop's four toolbar blocks
+
+**Status:** Open
+
+Let the user choose how the `Current repository` area is presented, as a
+persisted preference:
+
+- **GitSpark / tabs:** repository tabs are the `Current repository` area. Inside
+  the active repository keep the current `Current worktree`, `Current branch`
+  and `Fetch origin` controls.
+- **GitHub Desktop:** replace the tabs with four blocks: `Current repository`,
+  `Current worktree`, `Current branch` and `Fetch origin`. Show
+  `Current worktree` only when the repository has more than one worktree.
+
+The two representations must expose the same repository tabs, worktree,
+branch and network actions with the same state, without changing the active
+repository, tab order, selected worktree, branch or pending network operation
+when switching. Keep the existing tabs as the default for now. Check both
+layouts in light/dark themes and at narrow widths, and keep stable automation
+IDs for the blocks and their menus.
