@@ -1032,7 +1032,7 @@ impl GitClient {
                     };
                 }
 
-                match self.restore_switch_stash(&repo_path, &stash_sha) {
+                match self.restore_switch_stash_after_switch(&repo_path, &stash_sha) {
                     Ok(()) => Ok(self.branch_switched_outcome(&repo_path, None)),
                     Err(error) => Ok(self.branch_switched_outcome(
                         &repo_path,
@@ -2085,14 +2085,105 @@ impl GitClient {
     /// GitSpark message: after switching branches the stash belongs to the
     /// source branch, while the current branch name is already the target.
     fn restore_switch_stash(&self, repo_path: &Path, sha: &str) -> Result<()> {
+        self.restore_switch_stash_inner(repo_path, sha, false)
+    }
+
+    /// Restoring after the branch has switched can hit a delete/modify
+    /// conflict for a file that only exists on the source branch. Carry those
+    /// files over as new files on the target when every conflict is of that
+    /// shape; leave real content conflicts untouched for the user.
+    fn restore_switch_stash_after_switch(&self, repo_path: &Path, sha: &str) -> Result<()> {
+        self.restore_switch_stash_inner(repo_path, sha, true)
+    }
+
+    fn restore_switch_stash_inner(
+        &self,
+        repo_path: &Path,
+        sha: &str,
+        carry_files_missing_on_target: bool,
+    ) -> Result<()> {
         let stash = self
             .list_stashes(repo_path)?
             .into_iter()
             .find(|stash| stash.sha == sha)
             .with_context(|| format!("temporary stash '{sha}' is no longer available"))?;
-        self.run_git(repo_path, &["stash", "pop", stash.ref_name.as_str()])
+        let pop_result = self
+            .run_git(repo_path, &["stash", "pop", stash.ref_name.as_str()])
             .map(|_| ())
-            .with_context(|| format!("failed to restore changes from stash '{}'", stash.ref_name))
+            .with_context(|| format!("failed to restore changes from stash '{}'", stash.ref_name));
+
+        match pop_result {
+            Ok(()) => Ok(()),
+            Err(pop_error) if carry_files_missing_on_target => {
+                match self.carry_files_missing_on_target(repo_path, sha) {
+                    Ok(true) => Ok(()),
+                    Ok(false) => Err(pop_error),
+                    Err(resolve_error) => Err(anyhow!(
+                        "{pop_error:#}\nThe files missing from the target branch could not be carried over: {resolve_error:#}"
+                    )),
+                }
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Resolve a failed stash pop only when every unmerged path is missing
+    /// from the target branch (`ours`) and exists in the stash (`theirs`).
+    /// That is the "modified file from the source branch only" case, where
+    /// `git stash pop` produces a delete/modify conflict instead of applying.
+    /// Any ordinary content conflict makes this a no-op so the user still
+    /// gets the normal conflict and the stash is kept.
+    fn carry_files_missing_on_target(&self, repo_path: &Path, sha: &str) -> Result<bool> {
+        let entries = self.unmerged_stage_paths(repo_path)?;
+        if entries.is_empty() {
+            return Ok(false);
+        }
+        if !entries
+            .iter()
+            .all(|(_, stages)| stages.contains(&3) && !stages.contains(&2))
+        {
+            return Ok(false);
+        }
+
+        for (path, _) in &entries {
+            self.run_git(repo_path, &["checkout", "--theirs", "--", path])
+                .with_context(|| format!("failed to restore '{path}' from the stash"))?;
+            self.run_git(repo_path, &["add", "--", path])
+                .with_context(|| format!("failed to resolve restored file '{path}'"))?;
+            self.run_git(repo_path, &["reset", "-q", "HEAD", "--", path])
+                .with_context(|| format!("failed to unstage restored file '{path}'"))?;
+        }
+
+        let remaining = self.unmerged_stage_paths(repo_path)?;
+        if !remaining.is_empty() {
+            bail!("the stash still has unresolved conflicts after carrying missing files");
+        }
+        self.drop_stash_by_sha(repo_path, sha)
+            .context("failed to drop the temporary stash after carrying missing files")?;
+        Ok(true)
+    }
+
+    fn unmerged_stage_paths(&self, repo_path: &Path) -> Result<Vec<(String, Vec<u8>)>> {
+        let output = self.run_git(repo_path, &["ls-files", "-u", "-z"])?;
+        let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
+        for record in output.split('\0').filter(|record| !record.is_empty()) {
+            let Some((meta, path)) = record.split_once('\t') else {
+                continue;
+            };
+            let Some(stage) = meta
+                .split_whitespace()
+                .nth(2)
+                .and_then(|stage| stage.parse::<u8>().ok())
+            else {
+                continue;
+            };
+            if let Some((_, stages)) = entries.iter_mut().find(|(entry, _)| entry == path) {
+                stages.push(stage);
+            } else {
+                entries.push((path.to_string(), vec![stage]));
+            }
+        }
+        Ok(entries)
     }
 
     fn current_stash_branch_name(&self, repo_path: &Path) -> Result<String> {
@@ -4092,6 +4183,105 @@ mod tests {
                 .contains("<<<<<<<"),
             "a failed stash pop should leave conflict markers for the user"
         );
+
+        let _ = fs::remove_dir_all(repo);
+    }
+
+    #[test]
+    fn bring_changes_carries_modified_file_missing_from_target_branch() {
+        let repo = setup_switch_repo("bring-source-only-file");
+        run_git(&repo, &["switch", "feature"]);
+        fs::write(
+            repo.join("publish-branch-change.txt"),
+            "Text for the publish-branch scenario.\n",
+        )
+        .unwrap();
+        run_git(&repo, &["add", "publish-branch-change.txt"]);
+        run_git(&repo, &["commit", "-m", "add publish branch fixture file"]);
+        fs::write(
+            repo.join("publish-branch-change.txt"),
+            "Text for the publish-branch scenario.\nManual test string.\n",
+        )
+        .unwrap();
+
+        let outcome = GitClient::new().switch_branch_with_changes(
+            &repo,
+            "main",
+            BranchSwitchChangesMode::Bring,
+        );
+        let snapshot = match outcome {
+            BranchSwitchOutcome::Switched {
+                snapshot: Some(snapshot),
+                warning,
+            } => {
+                assert!(warning.is_none(), "unexpected warning: {warning:?}");
+                snapshot
+            }
+            BranchSwitchOutcome::Switched { warning, .. } => {
+                panic!("switch succeeded without a snapshot: {warning:?}")
+            }
+            BranchSwitchOutcome::NotSwitched { error, .. } => {
+                panic!("switch failed: {error}")
+            }
+        };
+
+        assert_eq!(snapshot.repo.current_branch, "main");
+        assert_eq!(
+            fs::read_to_string(repo.join("publish-branch-change.txt")).unwrap(),
+            "Text for the publish-branch scenario.\nManual test string.\n"
+        );
+        assert_eq!(run_git(&repo, &["stash", "list"]).trim(), "");
+        let status = run_git(&repo, &["status", "--short"]);
+        assert!(
+            status.contains("?? publish-branch-change.txt"),
+            "the carried file should be an unstaged new file on the target: {status}"
+        );
+
+        let _ = fs::remove_dir_all(repo);
+    }
+
+    #[test]
+    fn bring_changes_keeps_conflict_when_missing_file_conflict_is_mixed() {
+        let repo = setup_switch_repo("bring-mixed-conflict");
+        run_git(&repo, &["switch", "feature"]);
+        fs::write(repo.join("publish-branch-change.txt"), "publish\n").unwrap();
+        run_git(&repo, &["add", "publish-branch-change.txt"]);
+        run_git(&repo, &["commit", "-m", "add publish branch fixture file"]);
+        fs::write(
+            repo.join("README.md"),
+            "one\ntwo\nthree\nfour\nLOCAL FEATURE\n",
+        )
+        .unwrap();
+        fs::write(repo.join("publish-branch-change.txt"), "publish\nlocal\n").unwrap();
+
+        let outcome = GitClient::new().switch_branch_with_changes(
+            &repo,
+            "main",
+            BranchSwitchChangesMode::Bring,
+        );
+        match outcome {
+            BranchSwitchOutcome::Switched {
+                snapshot: Some(snapshot),
+                warning: Some(warning),
+            } => {
+                assert_eq!(snapshot.repo.current_branch, "main");
+                assert!(
+                    warning.contains("remain in the stash"),
+                    "unexpected warning: {warning}"
+                );
+            }
+            BranchSwitchOutcome::Switched { warning, .. } => {
+                panic!("expected a restore warning, got: {warning:?}")
+            }
+            BranchSwitchOutcome::NotSwitched { error, .. } => {
+                panic!("switch failed: {error}")
+            }
+        }
+
+        let status = run_git(&repo, &["status", "--short"]);
+        assert!(status.contains("UU README.md"), "{status}");
+        assert!(status.contains("DU publish-branch-change.txt"), "{status}");
+        assert_eq!(run_git(&repo, &["stash", "list"]).lines().count(), 1);
 
         let _ = fs::remove_dir_all(repo);
     }

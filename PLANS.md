@@ -288,6 +288,10 @@ switch conflicts or otherwise fails, the branch stays switched, the dialog
 closes and the warning says the changes remain in the stash; Leave failures
 after the stash was created behave the same way. Failures before any mutation
 keep the dialog open with the error inside it, and the error receives focus.
+When every restore conflict is a modified file that exists only on the source
+branch and is absent from the target, GitSpark carries those files over as
+unstaged new files and drops the temporary stash. Mixed or content conflicts
+are still left for manual resolution.
 
 Relevant code: `switch_branch_with_changes` and `stash_and_switch_branch` in
 `src/ui/app/operations.rs`, `AppEvent::BranchSwitchWithChanges` in
@@ -509,3 +513,17 @@ discard context-menu wiring and check alignment in both themes.
 
 The centre controls must also be reachable and operable from the keyboard,
 with visible focus and block selection, as part of 13.3.
+
+## 14. "Copy file path" and "Copy relative path" do not work in context menus
+
+**Status:** Open
+
+The file context menu items for copying a path do not put anything on the
+clipboard. Both `Copy file path` and `Copy relative path`/`Copy relative file
+path` (the exact label depends on the platform) are affected. Fix them in the
+Changes and commit-file context menus (`src/ui/changes_context_menu.rs`,
+`src/ui/commit_file_context_menu.rs`), make sure the copied absolute path is
+the full filesystem path and the relative path is relative to the repository
+root with the platform's separators, and cover both actions with automation
+or unit tests that read the clipboard back. Check the labels in
+`src/ui/labels.rs` and keep the existing automation actions in sync.
