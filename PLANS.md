@@ -565,7 +565,9 @@ three right blocks use GitHub Desktop's resizable widths:
   network last;
 - the sidebar limit is computed from the effective widths of those right
   blocks, so a block the user widened is preserved rather than squeezed or
-  clipped when the sidebar reaches its maximum;
+  clipped when the sidebar reaches its maximum; those widths are computed
+  once for the window and not recomputed while the sidebar moves, so block
+  boundaries do not shift at the limit;
 - GD widths are CSS-like logical pixels and scale with the app zoom;
 - dragging an edge stores the width, a double-click resets that block to its
   230px default (250px for the sidebar), and window resizing re-constrains the

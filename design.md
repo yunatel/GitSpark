@@ -631,11 +631,13 @@ worktree, branch and network default to 230px each, have 6px-wide handles
 centered on their right edges, and compute their limits from the space left
 after the sidebar in worktree → branch → network order. The sidebar maximum
 is computed from the effective right-block widths, so widened blocks are not
-squeezed or clipped when the sidebar reaches its limit. A double-click on a
-handle restores its default (250px for the sidebar). GD widths are CSS-like
-logical pixels and scale with app zoom. Widths are persisted; when the window
-narrows, the displayed values are constrained without discarding the stored
-value, so they return when the window grows.
+squeezed or clipped when the sidebar reaches its limit. Right-block widths are
+resolved once per window and are not recomputed as the sidebar moves, so their
+boundaries stay fixed up to and at the limit. A double-click on a handle
+restores its default (250px for the sidebar). GD widths are CSS-like logical
+pixels and scale with app zoom. Widths are persisted; when the window narrows,
+the displayed values are constrained without discarding the stored value, so
+they return when the window grows.
 
 The `Fetch origin` dropdown is left-aligned with the start of the network
 toolbar block in both Compact and GitHub Desktop menu modes, not with its

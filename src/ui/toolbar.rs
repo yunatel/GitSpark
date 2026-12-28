@@ -189,23 +189,24 @@ fn gd_right_toolbar_widths(
 
 /// Resolve the stored widths against the current window, left to right.
 ///
-/// The right blocks are measured first against the width left at the sidebar
-/// minimum. Their combined width (rather than the GD defaults alone) is what
-/// the sidebar must leave available, so dragging the sidebar to its limit does
-/// not squeeze a right block that the user widened. Worktree still has priority
-/// over branch, which has priority over network when space is limited.
+/// The right blocks are measured once against the width left at the sidebar
+/// minimum and then held fixed for this window. Their combined width is what
+/// the sidebar must leave available. Deliberately not recomputing the blocks
+/// after the sidebar moves is what keeps their boundaries from shifting as the
+/// sidebar reaches its maximum. Worktree still has priority over branch, which
+/// has priority over network when space is limited.
 pub fn gd_toolbar_widths(
     window_width: f32,
     show_worktree: bool,
     request: GdToolbarWidthRequest,
 ) -> GdToolbarWidths {
     let available_at_sidebar_min = window_width - GD_SIDEBAR_MIN_WIDTH;
-    let (worktree_min, branch_min, network_min) =
+    let (worktree, branch, network) =
         gd_right_toolbar_widths(available_at_sidebar_min, show_worktree, request);
     let reserved_right_width = if show_worktree {
-        worktree_min + branch_min + network_min
+        worktree + branch + network
     } else {
-        branch_min + network_min
+        branch + network
     };
     let max_sidebar_width =
         (window_width - reserved_right_width).max(GD_SIDEBAR_MIN_WIDTH);
@@ -214,10 +215,6 @@ pub fn gd_toolbar_widths(
         GD_SIDEBAR_MIN_WIDTH,
         max_sidebar_width,
     );
-
-    let available = (window_width - sidebar).max(0.0);
-    let (worktree, branch, network) =
-        gd_right_toolbar_widths(available, show_worktree, request);
 
     GdToolbarWidths {
         sidebar,
@@ -703,6 +700,27 @@ mod tests {
         assert_eq!(widths.network, 250.0);
         assert!(
             (widths.sidebar + widths.worktree + widths.branch + widths.network - 1200.0)
+                .abs()
+                < 0.01
+        );
+    }
+
+    #[test]
+    fn right_block_boundaries_do_not_shift_at_sidebar_maximum() {
+        let request = GdToolbarWidthRequest {
+            sidebar: 10_000.0,
+            worktree: 180.0,
+            branch: 180.0,
+            network: 180.0,
+        };
+        let widths = gd_toolbar_widths(950.0, true, request);
+
+        assert_eq!(widths.sidebar, 310.0);
+        assert_eq!(widths.worktree, 180.0);
+        assert_eq!(widths.branch, 230.0);
+        assert_eq!(widths.network, 230.0);
+        assert!(
+            (widths.sidebar + widths.worktree + widths.branch + widths.network - 950.0)
                 .abs()
                 < 0.01
         );

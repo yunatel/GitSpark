@@ -17,9 +17,9 @@
   Tabs reserves its existing right toolbar width; GitHub Desktop reserves the
   effective widths of Current worktree, Current branch and Fetch origin. Those
   blocks default to 230px each and can be resized from their right edge,
-  without being squeezed or clipped when the sidebar reaches its limit. GD
-  widths scale with app zoom. Double-click an edge to reset it; widths persist
-  and are re-constrained as the window is resized.
+  without being squeezed, clipped, or shifting boundaries when the sidebar
+  reaches its limit. GD widths scale with app zoom. Double-click an edge to
+  reset it; widths persist and are re-constrained as the window is resized.
 - **Choose how toolbar dropdowns open.** Settings ▸ Appearance has a Dropdown
   Menus preference: Compact keeps the current capped picker sizes, while
   GitHub Desktop extends Current repository, Current worktree and Current
