@@ -253,7 +253,7 @@ path. See 13.3.
 
 ## 11. "Bring my changes" branch switch can look like the button does nothing
 
-**Status:** Open
+**Status:** Fixed on `fix/branch-switch-bring-changes`.
 
 Repro: in a repo with modified tracked files, open the Switch Branch dialog,
 pick **Bring my changes to master**, and click **Switch Branch**. The dialog
@@ -279,10 +279,21 @@ On failure, keep focus inside the dialog, show the error there, and move focus
 to it or announce it so keyboard and screen-reader users notice it instead of
 the dialog silently closing or reopening.
 
+Implementation: `GitClient::switch_branch_with_changes` now returns a
+`BranchSwitchOutcome`. Bring first tries a plain switch; only when that fails
+because local changes would be overwritten does it create a temporary stash
+(without replacing an existing GitSpark stash), switch and pop that stash by
+SHA. A failed switch restores the stash. If restoring after a successful
+switch conflicts or otherwise fails, the branch stays switched, the dialog
+closes and the warning says the changes remain in the stash; Leave failures
+after the stash was created behave the same way. Failures before any mutation
+keep the dialog open with the error inside it, and the error receives focus.
+
 Relevant code: `switch_branch_with_changes` and `stash_and_switch_branch` in
-`src/ui/app/operations.rs`, the `BranchSwitched(Err(..))` arm in
-`process_events`, `branch_switch_needs_stash` in `src/ui/app/helpers.rs`, and
-the `Switch Branch` button in `render_stash_and_switch_dialog`
+`src/ui/app/operations.rs`, `AppEvent::BranchSwitchWithChanges` in
+`src/ui/app.rs`, the outcome handling in `process_events`,
+`GitClient::switch_branch_with_changes` and `branch_switch_needs_stash` in
+`src/git.rs`, and `render_stash_and_switch_dialog`
 (`src/ui/app/change_dialogs.rs`).
 
 GitHub Desktop reference (`development`):
