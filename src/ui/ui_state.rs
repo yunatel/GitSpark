@@ -32,6 +32,52 @@ impl SettingsSection {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum RepositoryDisplay {
+    #[default]
+    Tabs,
+    GitHubDesktop,
+}
+
+impl RepositoryDisplay {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RepositoryDisplay::Tabs => "tabs",
+            RepositoryDisplay::GitHubDesktop => "github-desktop",
+        }
+    }
+
+    pub fn from_str(value: &str) -> Self {
+        match value {
+            "github-desktop" => RepositoryDisplay::GitHubDesktop,
+            _ => RepositoryDisplay::Tabs,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum MenuDisplay {
+    #[default]
+    Compact,
+    GitHubDesktop,
+}
+
+impl MenuDisplay {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            MenuDisplay::Compact => "compact",
+            MenuDisplay::GitHubDesktop => "github-desktop",
+        }
+    }
+
+    pub fn from_str(value: &str) -> Self {
+        match value {
+            "github-desktop" => MenuDisplay::GitHubDesktop,
+            _ => MenuDisplay::Compact,
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum MainTab {
     Workspace,

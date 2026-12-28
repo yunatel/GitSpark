@@ -433,6 +433,15 @@ pub struct AppSettings {
     /// or "github-desktop". Orthogonal to `appearance`.
     #[serde(default)]
     pub theme_family: Option<String>,
+    /// How the repository switcher is presented: "tabs" (the GitSpark tab
+    /// strip) or "github-desktop" (the four-block toolbar).
+    #[serde(default)]
+    pub repository_display: Option<String>,
+    /// How toolbar dropdowns are sized: "compact" (the existing capped
+    /// panels) or "github-desktop" (full-height foldouts for repository,
+    /// worktree and branch; the network menu stays content-sized).
+    #[serde(default)]
+    pub menu_display: Option<String>,
     /// Repositories open as tabs, in strip order.
     ///
     /// Distinct from `recent_repos`, which is a history of everything ever
@@ -466,6 +475,8 @@ impl Default for AppSettings {
             default_branch: None,
             appearance: None,
             theme_family: None,
+            repository_display: None,
+            menu_display: None,
             open_repos: Vec::new(),
             active_repo: None,
             tab_size: None,

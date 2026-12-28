@@ -39,8 +39,8 @@ use crate::ui::settings_modal::{self, SettingsField, SettingsModalState};
 use crate::ui::stash_file_list::render_stash_file_list;
 use crate::ui::theme;
 use crate::ui::ui_state::{
-    ActiveDialog, BranchSelectorMode, FilterState, MessageState, NavState, OpenRouterModelsState,
-    SettingsScope, SidebarTab, ToastState,
+    ActiveDialog, BranchSelectorMode, FilterState, MenuDisplay, MessageState, NavState,
+    OpenRouterModelsState, RepositoryDisplay, SettingsScope, SidebarTab, ToastState,
 };
 
 mod branch_dialogs;
@@ -274,6 +274,7 @@ pub struct GitSparkApp {
     repo_filter_cursor: usize,
     worktree_filter_focus: FocusHandle,
     worktree_filter_cursor: usize,
+    worktree_section_focus: FocusHandle,
     pub(crate) branch_switch_error_focus: FocusHandle,
     pub(crate) pending_branch_switch_error_focus: bool,
     /// Virtualized-diff list state. Three handles, not one: Changes, History,
@@ -418,6 +419,7 @@ impl GitSparkApp {
             repo_filter_cursor: 0,
             worktree_filter_focus: cx.focus_handle(),
             worktree_filter_cursor: 0,
+            worktree_section_focus: cx.focus_handle(),
             branch_switch_error_focus: cx.focus_handle(),
             pending_branch_switch_error_focus: false,
             diff_list_changes: Default::default(),

@@ -142,7 +142,7 @@ pub(super) fn render_network_dropdown_overlay(
             cx.notify();
         }));
 
-    let panel = render_network_dropdown(app, cx)
+    let panel = render_network_dropdown_panel(app, cx)
         .id("network-dropdown-panel")
         .on_click(|_evt, _win, cx| cx.stop_propagation());
 
@@ -168,7 +168,10 @@ pub(super) fn render_network_dropdown_overlay(
         .child(positioned)
 }
 
-fn render_network_dropdown(app: &GitSparkApp, cx: &mut Context<GitSparkApp>) -> Div {
+pub(super) fn render_network_dropdown_panel(
+    app: &GitSparkApp,
+    cx: &mut Context<GitSparkApp>,
+) -> Div {
     let snapshot = app.repo.snapshot.as_ref();
     let remote_name = snapshot
         .and_then(|s| s.repo.remote_name.as_deref())

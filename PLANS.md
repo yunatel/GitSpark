@@ -177,7 +177,7 @@ of 13.3.
 
 ## 9. Current Worktree dropdown covers the panel splitter
 
-**Status:** Open
+**Status:** Fixed on `feat/gd-toolbar-layout`.
 
 When the Current Worktree dropdown is open, a horizontal/vertical line —
 probably the resizable-panel grid splitter — can render across the dropdown
@@ -189,6 +189,11 @@ resizing or dropdown dismissal.
 Keyboard access is part of the same fix: opening the dropdown moves focus into
 it, Escape closes it and returns focus to the Current Worktree control, and
 the splitter must not intercept keys or paint over focused content. See 13.3.
+
+Implementation: the Current Worktree overlay is now mounted on the window
+root, above the resizable panels and splitter, in both toolbar layouts.
+Opening it still focuses the filter; Escape closes it and returns focus to the
+Current Worktree toolbar section.
 
 ## 10. Switch Branch dialog should match GitHub Desktop styling and button order
 
@@ -532,7 +537,7 @@ or unit tests that read the clipboard back. Check the labels in
 
 ## 15. Choose between repository tabs and GitHub Desktop's four toolbar blocks
 
-**Status:** Open
+**Status:** Implemented on `feat/gd-toolbar-layout`.
 
 Let the user choose how the `Current repository` area is presented, as a
 persisted preference:
@@ -543,6 +548,13 @@ persisted preference:
 - **GitHub Desktop:** replace the tabs with four blocks: `Current repository`,
   `Current worktree`, `Current branch` and `Fetch origin`. Show
   `Current worktree` only when the repository has more than one worktree.
+
+Appearance also gets an independent **Dropdown Menus** preference:
+
+- **Compact** keeps the existing capped picker heights (the default).
+- **GitHub Desktop** makes `Current repository`, `Current worktree` and
+  `Current branch` open to the bottom of the window; `Fetch origin` stays
+  content-sized because it is a multi-option menu, not a foldout.
 
 The two representations must expose the same repository tabs, worktree,
 branch and network actions with the same state, without changing the active

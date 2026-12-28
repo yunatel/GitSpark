@@ -20,6 +20,7 @@ enum BranchListItem {
 pub(super) fn render_branch_selector_overlay(
     app: &GitSparkApp,
     branch_filter_focused: bool,
+    menu_fill_height: Option<f32>,
     cx: &mut Context<GitSparkApp>,
 ) -> Div {
     let backdrop = div()
@@ -45,7 +46,8 @@ pub(super) fn render_branch_selector_overlay(
         // left edge already lines up with the panel's — no offset needed.
         .left_0()
         .w(px(360.0))
-        .h(px(486.0))
+        .h(px(menu_fill_height.unwrap_or(486.0)))
+        .occlude()
         .shadow_lg();
 
     div()
@@ -57,7 +59,7 @@ pub(super) fn render_branch_selector_overlay(
         .child(panel)
 }
 
-fn render_branch_selector_panel(
+pub(super) fn render_branch_selector_panel(
     app: &GitSparkApp,
     branch_filter_focused: bool,
     cx: &mut Context<GitSparkApp>,

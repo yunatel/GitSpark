@@ -104,35 +104,58 @@ impl Render for GitSparkApp {
             .repo_filter_cursor
             .min(self.filters.repo_filter_text.len());
 
-        // Build toolbar parts separately — they go into the resizable columns
-        let (toolbar_left, toolbar_right) = self.render_toolbar_parts(cx);
+        // Apply zoom before anything measures itself, so overlay geometry and
+        // the toolbar heights below all use the same resolved scale.
+        let zoom_factor = self.rem_size / DEFAULT_REM_SIZE;
+        theme::set_zoom(zoom_factor);
+        window.set_rem_size(px(self.rem_size));
+
+        let repository_display = self.repository_display();
+        let gd_layout = repository_display == RepositoryDisplay::GitHubDesktop;
+        let menu_display = self.menu_display();
+        let open_menu_full_height = menu_display == MenuDisplay::GitHubDesktop;
+        let bounds = window.bounds();
+        let window_width = bounds.size.width / px(1.0);
+        let window_height = bounds.size.height / px(1.0);
+
+        #[cfg(target_os = "macos")]
+        let chrome_height = theme::z(theme::TITLEBAR_HEIGHT) / px(1.0);
+        #[cfg(not(target_os = "macos"))]
+        let chrome_height = theme::z(crate::ui::titlebar::MENU_BAR_HEIGHT) / px(1.0)
+            + if crate::ui::repo_tab_bar::should_render(self) {
+                theme::z(theme::TITLEBAR_HEIGHT) / px(1.0)
+            } else {
+                0.0
+            };
+        let menu_top = chrome_height + theme::z(theme::TOOLBAR_HEIGHT) / px(1.0);
+        let menu_fill_height =
+            (window_height - menu_top).max(theme::z(theme::TOOLBAR_HEIGHT) / px(1.0));
+        let worktree_toolbar_visible =
+            !gd_layout || (self.repo.snapshot.is_some() && self.repo.worktrees.len() > 1);
+        let gd_block_count = if worktree_toolbar_visible { 4 } else { 3 };
+        let gd_block_width = window_width / gd_block_count as f32;
+
+        // Build toolbar parts separately — they go into the resizable columns.
+        // In GD layout the four blocks live in one full-width row above the
+        // panels instead, and the columns contain only the workspace.
+        let (toolbar_left, toolbar_right) = if gd_layout {
+            (None, None)
+        } else {
+            let (left, right) = self.render_toolbar_parts(cx);
+            (Some(left), Some(right))
+        };
 
         // Left column: worktree toolbar section + sidebar.
         //
         // The repository list no longer lives here — it is a drop-down under
         // the tab strip's `+`, rendered over the whole window further down.
         //
-        // The worktree overlay is its own positioned ancestor for the same
-        // reason the right column is: it opens under the worktree section,
-        // which lives here, not in the right column. It used to be mounted
-        // over there, which anchored it to the wrong panel's left edge —
-        // wherever the resizable divider between the two currently sits,
-        // not the worktree section it was supposed to hang from.
-        let left_column = div()
-            .size_full()
-            .min_h_0()
-            .relative()
-            .child(
-                v_flex().size_full().min_h_0().child(toolbar_left).child(
-                    self.render_sidebar(summary_focused, description_focused, cx)
-                        .into_any_element(),
-                ),
-            )
-            .children(if self.nav.show_worktree_selector {
-                Some(render_worktree_overlay(self, worktree_filter_focused, cx))
-            } else {
-                None
-            });
+        let left_column = div().size_full().min_h_0().relative().child(
+            v_flex().size_full().min_h_0().children(toolbar_left).child(
+                self.render_sidebar(summary_focused, description_focused, cx)
+                    .into_any_element(),
+            ),
+        );
 
         // Right column: branch + network toolbar sections + workspace
         // Branch selector overlay lives inside the right column so it aligns naturally
@@ -157,28 +180,24 @@ impl Render for GitSparkApp {
                 v_flex()
                     .size_full()
                     .min_h_0()
-                    .child(toolbar_right)
+                    .children(toolbar_right)
                     .child(self.render_workspace(cx.entity().clone(), cx)),
             )
-            .children(if self.nav.show_branch_selector {
+            .children(if !gd_layout && self.nav.show_branch_selector {
                 Some(branch_selector::render_branch_selector_overlay(
                     self,
                     branch_filter_focused,
+                    open_menu_full_height.then_some(menu_fill_height),
                     cx,
                 ))
             } else {
                 None
             })
-            .children(if show_network_overlay {
+            .children(if !gd_layout && show_network_overlay {
                 Some(dialogs::render_network_dropdown_overlay(self, cx))
             } else {
                 None
             });
-
-        // Apply zoom level
-        let zoom_factor = self.rem_size / DEFAULT_REM_SIZE;
-        theme::set_zoom(zoom_factor);
-        window.set_rem_size(px(self.rem_size));
 
         // macOS titlebar spacer (traffic lights sit here)
         // The repository tabs live in the window's title-bar row, to the
@@ -281,6 +300,31 @@ impl Render for GitSparkApp {
                 .into_any_element()
         };
 
+        let panels = h_resizable("main-panels")
+            .child(
+                resizable_panel()
+                    .size(px(260.0))
+                    .size_range(px(200.0)..px(400.0))
+                    .child(left_column),
+            )
+            .child(resizable_panel().child(right_column));
+        let main_content: AnyElement = if gd_layout {
+            v_flex()
+                .w_full()
+                .flex_1()
+                .min_h_0()
+                .child(self.render_gd_toolbar(cx))
+                .child(panels)
+                .into_any_element()
+        } else {
+            div()
+                .w_full()
+                .flex_1()
+                .min_h_0()
+                .child(panels)
+                .into_any_element()
+        };
+
         let mut root = v_flex()
             .id("app-root")
             .size_full()
@@ -300,24 +344,51 @@ impl Render for GitSparkApp {
             .font_family(".SystemUIFont")
             .text_size(theme::z(theme::FONT_SIZE))
             .child(chrome)
-            .child(
-                div().w_full().flex_1().min_h_0().child(
-                    h_resizable("main-panels")
-                        .child(
-                            resizable_panel()
-                                .size(px(260.0))
-                                .size_range(px(200.0)..px(400.0))
-                                .child(left_column),
-                        )
-                        .child(resizable_panel().child(right_column)),
-                ),
-            )
+            .child(main_content)
             .child(self.render_status_bar());
 
-        // Mounted on the ROOT, not inside a column: the `+` that opens it is
-        // in the title-bar row, which spans the whole window.
-        if self.nav.show_repo_selector {
-            root = root.child(render_repo_selector_overlay(self, repo_filter_focused, cx));
+        // Selectors are mounted on the root so they paint above the resizable
+        // panels and the splitter. In the tab layout the branch, network and
+        // repository pickers keep their column/root anchoring; in GD layout
+        // all four are positioned under their toolbar blocks.
+        if gd_layout {
+            if let Some(overlay) = render_gd_selector_overlay(
+                self,
+                menu_top,
+                menu_fill_height,
+                gd_block_width,
+                worktree_toolbar_visible,
+                open_menu_full_height,
+                repo_filter_focused,
+                worktree_filter_focused,
+                branch_filter_focused,
+                cx,
+            ) {
+                root = root.child(overlay);
+            }
+        } else {
+            if self.nav.show_worktree_selector {
+                root = root.child(render_worktree_overlay(
+                    self,
+                    worktree_filter_focused,
+                    menu_top,
+                    menu_fill_height,
+                    open_menu_full_height,
+                    0.0,
+                    cx,
+                ));
+            }
+            if self.nav.show_repo_selector {
+                root = root.child(render_repo_selector_overlay(
+                    self,
+                    repo_filter_focused,
+                    chrome_height,
+                    open_menu_full_height.then_some(window_height - chrome_height),
+                    false,
+                    0.0,
+                    cx,
+                ));
+            }
         }
 
         if self.nav.show_settings {
@@ -1305,18 +1376,109 @@ impl GitSparkApp {
     fn render_toolbar_parts(&self, cx: &mut Context<Self>) -> (Div, Div) {
         use crate::ui::toolbar;
 
+        let left = h_flex()
+            .w_full()
+            .h(theme::z(theme::TOOLBAR_HEIGHT))
+            .flex_shrink_0()
+            .py(theme::z(theme::SPACE_2))
+            .bg(theme::toolbar_bg())
+            .border_b_1()
+            .border_color(theme::toolbar_border())
+            .child(self.render_worktree_section(cx));
+
+        let right = h_flex()
+            .w_full()
+            .h(theme::z(theme::TOOLBAR_HEIGHT))
+            .flex_shrink_0()
+            .py(theme::z(theme::SPACE_2))
+            .bg(theme::toolbar_bg())
+            .border_b_1()
+            .border_color(theme::toolbar_border())
+            .child(
+                self.render_branch_section(cx)
+                    .flex_none()
+                    .w(px(toolbar::BRANCH_SECTION_WIDTH)),
+            )
+            .child(toolbar::vertical_divider())
+            .child(
+                div()
+                    .flex_none()
+                    .w(px(toolbar::NETWORK_SECTION_WIDTH))
+                    .h_full()
+                    .child(self.render_network_section(cx)),
+            );
+
+        (left, right)
+    }
+
+    fn render_worktree_section(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        use crate::ui::toolbar;
+
+        let snapshot = self.repo.snapshot.as_ref();
+        let worktree_name = snapshot
+            .map(|snapshot| snapshot.repo.name.clone())
+            .unwrap_or_else(|| "\u{2014}".to_string());
+        toolbar::render_toolbar_section(
+            "section-worktree",
+            toolbar::ToolbarIcon::Name(IconName::FolderClosed),
+            "Current Worktree",
+            &worktree_name,
+            self.nav.show_worktree_selector,
+            false,
+            snapshot.is_none(),
+        )
+        .track_focus(&self.worktree_section_focus)
+        .on_click(cx.listener(|app, _evt, window, cx| {
+            if app.repo.snapshot.is_none() {
+                return;
+            }
+            app.toggle_worktree_selector(window, cx);
+        }))
+    }
+
+    fn render_branch_section(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        use crate::ui::toolbar;
+
         let snapshot = self.repo.snapshot.as_ref();
         let branch_name = snapshot
-            .map(|s| s.repo.current_branch.as_str())
+            .map(|snapshot| snapshot.repo.current_branch.as_str())
             .unwrap_or("No branch");
-        let ahead = snapshot.map(|s| s.repo.ahead).unwrap_or(0);
-        let behind = snapshot.map(|s| s.repo.behind).unwrap_or(0);
+        toolbar::render_toolbar_section(
+            "section-branch",
+            toolbar::ToolbarIcon::Svg("icons/git-branch.svg"),
+            "Current Branch",
+            branch_name,
+            self.nav.show_branch_selector,
+            false,
+            snapshot.is_none(),
+        )
+        .on_click(cx.listener(|app, _evt, _win, cx| {
+            if app.repo.snapshot.is_none() {
+                return;
+            }
+            app.nav.show_branch_selector = !app.nav.show_branch_selector;
+            if !app.nav.show_branch_selector {
+                app.repo.pending_cherry_pick_oid = None;
+            }
+            app.nav.branch_selector_mode = BranchSelectorMode::Switch;
+            app.nav.show_repo_selector = false;
+            app.nav.show_worktree_selector = false;
+            app.nav.show_network_dropdown = false;
+            cx.notify();
+        }))
+    }
 
+    fn render_network_section(&self, cx: &mut Context<Self>) -> Div {
+        use crate::ui::toolbar;
+
+        let snapshot = self.repo.snapshot.as_ref();
+        let ahead = snapshot.map(|snapshot| snapshot.repo.ahead).unwrap_or(0);
+        let behind = snapshot.map(|snapshot| snapshot.repo.behind).unwrap_or(0);
         let network_action = snapshot
-            .map(|s| NetworkAction::from_snapshot(s))
+            .map(NetworkAction::from_snapshot)
             .unwrap_or(NetworkAction::Fetch);
         let remote_name = snapshot
-            .and_then(|s| s.repo.remote_name.as_deref())
+            .and_then(|snapshot| snapshot.repo.remote_name.as_deref())
             .unwrap_or("origin");
         let is_in_flight = self.network.active_action.is_some();
         let network_label = if let Some(active) = self.network.active_action {
@@ -1324,8 +1486,10 @@ impl GitSparkApp {
         } else {
             network_action.title(remote_name)
         };
-        let last_fetched = snapshot.and_then(|s| s.repo.last_fetched.as_deref());
-        let has_github_remote = snapshot.map(|s| s.repo.has_github_remote).unwrap_or(false);
+        let last_fetched = snapshot.and_then(|snapshot| snapshot.repo.last_fetched.as_deref());
+        let has_github_remote = snapshot
+            .map(|snapshot| snapshot.repo.has_github_remote)
+            .unwrap_or(false);
         let is_publish_action = matches!(
             network_action,
             NetworkAction::PublishBranch | NetworkAction::PublishRepository
@@ -1344,77 +1508,6 @@ impl GitSparkApp {
                 .unwrap_or_else(|| "Never fetched".to_string()),
         };
         let network_enabled = snapshot.is_some();
-
-        // --- Left: worktree section ---
-        //
-        // "Current Repository" used to live here; the tab strip above is the
-        // repository control now, and keeping both would give one piece of
-        // state two controls that can disagree. The worktree takes the slot
-        // because it sits directly above the sidebar, and the sidebar lists
-        // that worktree's changes.
-        //
-        // The worktree name is the repo directory's own name, so the toolbar
-        // can label it without shelling out; the LIST is loaded lazily when
-        // the picker opens.
-        let worktree_name = snapshot
-            .map(|snapshot| snapshot.repo.name.clone())
-            .unwrap_or_else(|| "\u{2014}".to_string());
-        let repo_section = toolbar::render_toolbar_section(
-            "section-worktree",
-            toolbar::ToolbarIcon::Name(IconName::FolderClosed),
-            "Current Worktree",
-            &worktree_name,
-            self.nav.show_worktree_selector,
-            false,
-            snapshot.is_none(),
-        )
-        .on_click(cx.listener(|app, _evt, window, cx| {
-            if app.repo.snapshot.is_none() {
-                return;
-            }
-            app.toggle_worktree_selector(window, cx);
-        }));
-
-        let left = h_flex()
-            .w_full()
-            .h(theme::z(theme::TOOLBAR_HEIGHT))
-            .flex_shrink_0()
-            // Inset the section blocks and their dividers from the strip's
-            // edges; without it they run the full height and the toolbar
-            // reads as one solid slab.
-            .py(theme::z(theme::SPACE_2))
-            .bg(theme::toolbar_bg())
-            .border_b_1()
-            .border_color(theme::toolbar_border())
-            .child(repo_section);
-
-        // --- Right: worktree + branch + network ---
-        let branch_section = toolbar::render_toolbar_section(
-            "section-branch",
-            toolbar::ToolbarIcon::Svg("icons/git-branch.svg"),
-            "Current Branch",
-            branch_name,
-            self.nav.show_branch_selector,
-            false,
-            snapshot.is_none(),
-        )
-        .flex_none()
-        .w(px(toolbar::BRANCH_SECTION_WIDTH))
-        .on_click(cx.listener(|app, _evt, _win, cx| {
-            if app.repo.snapshot.is_none() {
-                return;
-            }
-            app.nav.show_branch_selector = !app.nav.show_branch_selector;
-            if !app.nav.show_branch_selector {
-                app.repo.pending_cherry_pick_oid = None;
-            }
-            app.nav.branch_selector_mode = BranchSelectorMode::Switch;
-            app.nav.show_repo_selector = false;
-            app.nav.show_worktree_selector = false;
-            app.nav.show_network_dropdown = false;
-            cx.notify();
-        }));
-
         let has_network_dropdown = matches!(
             network_action,
             NetworkAction::Pull | NetworkAction::Push | NetworkAction::PublishBranch
@@ -1467,36 +1560,99 @@ impl GitSparkApp {
             app.nav.show_network_dropdown = !app.nav.show_network_dropdown;
             app.nav.show_repo_selector = false;
             app.nav.show_branch_selector = false;
+            app.nav.show_worktree_selector = false;
             app.nav.branch_selector_mode = BranchSelectorMode::Switch;
             cx.notify();
         }));
 
-        let right = h_flex()
+        h_flex()
+            .size_full()
+            .child(network_main)
+            .children(if has_network_dropdown {
+                Some(network_caret)
+            } else {
+                None
+            })
+    }
+
+    fn render_gd_toolbar(&self, cx: &mut Context<Self>) -> Div {
+        use crate::ui::toolbar;
+
+        let snapshot = self.repo.snapshot.as_ref();
+        let repository_name = snapshot
+            .map(|snapshot| snapshot.repo.name.clone())
+            .unwrap_or_else(|| "No repository".to_string());
+        let repo_section = toolbar::render_toolbar_section(
+            "section-repo",
+            toolbar::ToolbarIcon::Name(IconName::FolderOpen),
+            "Current Repository",
+            &repository_name,
+            self.nav.show_repo_selector,
+            false,
+            false,
+        )
+        .on_click(cx.listener(|app, _evt, window, cx| {
+            app.close_history_context_menu();
+            let opening = !app.nav.show_repo_selector;
+            app.nav.show_repo_selector = opening;
+            app.nav.show_worktree_selector = false;
+            app.nav.show_branch_selector = false;
+            app.nav.show_network_dropdown = false;
+            app.nav.branch_selector_mode = BranchSelectorMode::Switch;
+            app.repo.pending_cherry_pick_oid = None;
+            if opening {
+                app.filters.repo_filter_text.clear();
+                app.repo_filter_cursor = 0;
+                window.focus(&app.repo_filter_focus);
+            }
+            cx.notify();
+        }));
+
+        let worktree_visible = snapshot.is_some() && self.repo.worktrees.len() > 1;
+        let mut toolbar_row = h_flex()
             .w_full()
             .h(theme::z(theme::TOOLBAR_HEIGHT))
             .flex_shrink_0()
-            // Matches `left` — see the note there.
-            .py(theme::z(theme::SPACE_2))
             .bg(theme::toolbar_bg())
             .border_b_1()
-            .border_color(theme::toolbar_border())
-            .child(branch_section)
-            .child(toolbar::vertical_divider())
-            .child(
-                div()
-                    .flex_none()
-                    .w(px(toolbar::NETWORK_SECTION_WIDTH))
-                    .h_full()
-                    .child(h_flex().size_full().child(network_main).children(
-                        if has_network_dropdown {
-                            Some(network_caret)
-                        } else {
-                            None
-                        },
-                    )),
-            );
+            .border_color(theme::toolbar_border());
 
-        (left, right)
+        toolbar_row = toolbar_row.child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .border_r_1()
+                .border_color(theme::toolbar_border())
+                .child(repo_section),
+        );
+        if worktree_visible {
+            toolbar_row = toolbar_row.child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .border_r_1()
+                    .border_color(theme::toolbar_border())
+                    .child(self.render_worktree_section(cx)),
+            );
+        }
+        toolbar_row = toolbar_row.child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .border_r_1()
+                .border_color(theme::toolbar_border())
+                .child(self.render_branch_section(cx)),
+        );
+        toolbar_row.child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .child(self.render_network_section(cx)),
+        )
     }
 
     pub(crate) fn prepare_commit_summary_field_for_automation(&mut self) {
@@ -2405,7 +2561,7 @@ impl GitSparkApp {
     pub(super) fn handle_worktree_filter_key(
         &mut self,
         event: &KeyDownEvent,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let ks = &event.keystroke;
@@ -2424,7 +2580,10 @@ impl GitSparkApp {
         }
         match ks.key.as_str() {
             "escape" => {
-                self.nav.show_worktree_selector = false;
+                if self.nav.show_worktree_selector {
+                    self.nav.show_worktree_selector = false;
+                    window.focus(&self.worktree_section_focus);
+                }
                 cx.notify();
             }
             "backspace" => {
@@ -4075,18 +4234,21 @@ fn ordered_range(a: usize, b: usize) -> (usize, usize) {
     if a <= b { (a, b) } else { (b, a) }
 }
 
-/// Backdrop + panel for the Current Worktree picker, anchored under its
-/// toolbar section. The panel sits at the left edge of the right-hand
-/// cluster, which is exactly where the worktree section starts.
+/// Backdrop + panel for the Current Worktree picker. Mounted on the root so
+/// it paints above both resizable panels and the splitter.
 fn render_worktree_overlay(
     app: &GitSparkApp,
     filter_focused: bool,
+    top: f32,
+    fill_height: f32,
+    open_full_height: bool,
+    left: f32,
     cx: &mut Context<GitSparkApp>,
-) -> Div {
+) -> AnyElement {
     let backdrop = div()
         .id("worktree-selector-backdrop")
         .absolute()
-        .top(theme::z(theme::TOOLBAR_HEIGHT))
+        .top(px(top))
         .left_0()
         .w_full()
         .bottom_0()
@@ -4095,53 +4257,23 @@ fn render_worktree_overlay(
             cx.notify();
         }));
 
-    let panel = worktree_selector::render_worktree_selector_panel(app, filter_focused, cx)
-        .id("worktree-selector-panel")
-        .on_click(|_evt, _win, cx| cx.stop_propagation())
-        .absolute()
-        .top(theme::z(theme::TOOLBAR_HEIGHT))
-        .left_0();
-
-    div()
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full()
-        .child(backdrop)
-        .child(panel)
-}
-
-/// The repository list, hanging under the tab strip's `+`.
-///
-/// Anchored to the top RIGHT of the window rather than the left, because that
-/// is where the button that opens it lives. It used to replace the sidebar,
-/// which meant clicking a control on the far right made a panel appear on the
-/// far left.
-fn render_repo_selector_overlay(
-    app: &GitSparkApp,
-    filter_focused: bool,
-    cx: &mut Context<GitSparkApp>,
-) -> AnyElement {
-    let backdrop = div()
-        .id("repo-selector-backdrop")
-        .absolute()
-        .top_0()
-        .left_0()
-        .right_0()
-        .bottom_0()
-        .on_click(cx.listener(|app, _evt, _win, cx| {
-            app.nav.show_repo_selector = false;
-            cx.notify();
-        }));
-
-    let panel = repo_selector::render_repo_selector_panel(app, filter_focused, cx)
-        .id("repo-selector-panel")
-        .on_click(|_evt, _win, cx| cx.stop_propagation())
-        .absolute()
-        // Directly below the title-bar row, right-aligned so its edge sits
-        // under the `+` rather than drifting toward the middle of the window.
-        .top(theme::z(theme::TITLEBAR_HEIGHT))
-        .right(theme::z(theme::SPACE_4));
+    let panel = worktree_selector::render_worktree_selector_panel(
+        app,
+        filter_focused,
+        open_full_height,
+        cx,
+    )
+    .id("worktree-selector-panel")
+    .on_click(|_evt, _win, cx| cx.stop_propagation())
+    .absolute()
+    .top(px(top))
+    .left(px(left));
+    let panel = if open_full_height {
+        panel.h(px(fill_height))
+    } else {
+        panel
+    }
+    .occlude();
 
     div()
         .absolute()
@@ -4151,6 +4283,240 @@ fn render_repo_selector_overlay(
         .child(backdrop)
         .child(panel)
         .into_any_element()
+}
+
+/// The repository list. In the tab layout it hangs under the `+` at the top
+/// right; in the GD layout it hangs under the Current repository block at the
+/// top left. Both are mounted on the root so they paint above the panels.
+fn render_repo_selector_overlay(
+    app: &GitSparkApp,
+    filter_focused: bool,
+    panel_top: f32,
+    fill_height: Option<f32>,
+    anchored_left: bool,
+    backdrop_top: f32,
+    cx: &mut Context<GitSparkApp>,
+) -> AnyElement {
+    let backdrop = div()
+        .id("repo-selector-backdrop")
+        .absolute()
+        .top(px(backdrop_top))
+        .left_0()
+        .right_0()
+        .bottom_0()
+        .on_click(cx.listener(|app, _evt, _win, cx| {
+            app.nav.show_repo_selector = false;
+            cx.notify();
+        }));
+
+    let panel =
+        repo_selector::render_repo_selector_panel(app, filter_focused, fill_height.is_some(), cx)
+            .id("repo-selector-panel")
+            .on_click(|_evt, _win, cx| cx.stop_propagation())
+            .absolute()
+            .top(px(panel_top));
+    let panel = if anchored_left {
+        panel.left_0()
+    } else {
+        panel.right(theme::z(theme::SPACE_4))
+    };
+    let panel = if let Some(height) = fill_height {
+        panel.h(px(height))
+    } else {
+        panel
+    }
+    .occlude();
+
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .child(backdrop)
+        .child(panel)
+        .into_any_element()
+}
+
+fn render_gd_selector_overlay(
+    app: &GitSparkApp,
+    menu_top: f32,
+    menu_fill_height: f32,
+    block_width: f32,
+    worktree_visible: bool,
+    open_menu_full_height: bool,
+    repo_filter_focused: bool,
+    worktree_filter_focused: bool,
+    branch_filter_focused: bool,
+    cx: &mut Context<GitSparkApp>,
+) -> Option<AnyElement> {
+    if app.nav.show_repo_selector {
+        let backdrop = div()
+            .id("repo-selector-backdrop")
+            .absolute()
+            .top(px(menu_top))
+            .left_0()
+            .w_full()
+            .bottom_0()
+            .on_click(cx.listener(|app, _evt, _win, cx| {
+                app.nav.show_repo_selector = false;
+                cx.notify();
+            }));
+        let panel = repo_selector::render_repo_selector_panel(
+            app,
+            repo_filter_focused,
+            open_menu_full_height,
+            cx,
+        )
+        .id("repo-selector-panel")
+        .on_click(|_evt, _win, cx| cx.stop_propagation())
+        .absolute()
+        .top(px(menu_top))
+        .left_0();
+        let panel = if open_menu_full_height {
+            panel.h(px(menu_fill_height))
+        } else {
+            panel
+        }
+        .occlude();
+        return Some(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .child(backdrop)
+                .child(panel)
+                .into_any_element(),
+        );
+    }
+
+    if app.nav.show_worktree_selector && worktree_visible {
+        let backdrop = div()
+            .id("worktree-selector-backdrop")
+            .absolute()
+            .top(px(menu_top))
+            .left_0()
+            .w_full()
+            .bottom_0()
+            .on_click(cx.listener(|app, _evt, _win, cx| {
+                app.nav.show_worktree_selector = false;
+                cx.notify();
+            }));
+        let panel = worktree_selector::render_worktree_selector_panel(
+            app,
+            worktree_filter_focused,
+            open_menu_full_height,
+            cx,
+        )
+        .id("worktree-selector-panel")
+        .on_click(|_evt, _win, cx| cx.stop_propagation())
+        .absolute()
+        .top(px(menu_top))
+        .left(px(block_width));
+        let panel = if open_menu_full_height {
+            panel.h(px(menu_fill_height))
+        } else {
+            panel
+        }
+        .occlude();
+        return Some(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .child(backdrop)
+                .child(panel)
+                .into_any_element(),
+        );
+    }
+
+    if app.nav.show_branch_selector {
+        let index = if worktree_visible { 2.0 } else { 1.0 };
+        let backdrop = div()
+            .id("branch-selector-backdrop")
+            .absolute()
+            .top(px(menu_top))
+            .left_0()
+            .w_full()
+            .bottom_0()
+            .on_click(cx.listener(|app, _evt, _win, cx| {
+                app.nav.show_branch_selector = false;
+                app.nav.branch_selector_mode = BranchSelectorMode::Switch;
+                app.repo.pending_cherry_pick_oid = None;
+                cx.notify();
+            }));
+        let panel = branch_selector::render_branch_selector_panel(app, branch_filter_focused, cx)
+            .id("branch-selector-panel")
+            .on_click(|_evt, _win, cx| cx.stop_propagation())
+            .absolute()
+            .top(px(menu_top))
+            .left(px(block_width * index))
+            .w(px(360.0))
+            .h(px(if open_menu_full_height {
+                menu_fill_height
+            } else {
+                486.0
+            }))
+            .occlude()
+            .shadow_lg();
+        return Some(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .child(backdrop)
+                .child(panel)
+                .into_any_element(),
+        );
+    }
+
+    let shows_network = app.nav.show_network_dropdown
+        && app
+            .repo
+            .snapshot
+            .as_ref()
+            .map(NetworkAction::from_snapshot)
+            .is_some_and(|action| {
+                matches!(
+                    action,
+                    NetworkAction::Pull | NetworkAction::Push | NetworkAction::PublishBranch
+                )
+            });
+    if shows_network {
+        let index = if worktree_visible { 3.0 } else { 2.0 };
+        let backdrop = div()
+            .id("network-dropdown-backdrop")
+            .absolute()
+            .top(px(menu_top))
+            .left_0()
+            .w_full()
+            .bottom_0()
+            .on_click(cx.listener(|app, _evt, _win, cx| {
+                app.nav.show_network_dropdown = false;
+                cx.notify();
+            }));
+        let panel = dialogs::render_network_dropdown_panel(app, cx)
+            .id("network-dropdown-panel")
+            .on_click(|_evt, _win, cx| cx.stop_propagation())
+            .absolute()
+            .top(px(menu_top))
+            .left(px(block_width * index))
+            .occlude();
+        return Some(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .child(backdrop)
+                .child(panel)
+                .into_any_element(),
+        );
+    }
+
+    None
 }
 
 fn prev_char_boundary(s: &str, pos: usize) -> usize {

@@ -3114,6 +3114,46 @@ impl GitSparkApp {
         cx.notify();
     }
 
+    pub fn repository_display(&self) -> RepositoryDisplay {
+        self.settings
+            .repository_display
+            .as_deref()
+            .map(RepositoryDisplay::from_str)
+            .unwrap_or_default()
+    }
+
+    /// Switch between the repository tab strip and GitHub Desktop's four
+    /// toolbar blocks. Close any open picker so it cannot stay anchored to a
+    /// control that no longer exists.
+    pub fn set_repository_display(&mut self, display: RepositoryDisplay, cx: &mut Context<Self>) {
+        self.settings.repository_display = Some(display.as_str().to_string());
+        self.close_toolbar_overlays();
+        self.persist_settings();
+        cx.notify();
+    }
+
+    pub fn menu_display(&self) -> MenuDisplay {
+        self.settings
+            .menu_display
+            .as_deref()
+            .map(MenuDisplay::from_str)
+            .unwrap_or_default()
+    }
+
+    pub fn set_menu_display(&mut self, display: MenuDisplay, cx: &mut Context<Self>) {
+        self.settings.menu_display = Some(display.as_str().to_string());
+        self.close_toolbar_overlays();
+        self.persist_settings();
+        cx.notify();
+    }
+
+    fn close_toolbar_overlays(&mut self) {
+        self.nav.show_repo_selector = false;
+        self.nav.show_worktree_selector = false;
+        self.nav.show_branch_selector = false;
+        self.nav.show_network_dropdown = false;
+    }
+
     // ------------------------------------------------------------------
     // Snapshot adoption
     // ------------------------------------------------------------------

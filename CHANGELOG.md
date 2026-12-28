@@ -4,6 +4,16 @@
 
 ### Added
 
+- **Choose how Current repository is presented.** Settings ▸ Appearance now
+  offers Tabs (the existing GitSpark tab strip, the default) or GitHub Desktop,
+  which replaces the tabs with Current repository, Current worktree, Current
+  branch and Fetch origin toolbar blocks. Current worktree appears only when
+  the repository has more than one worktree.
+- **Choose how toolbar dropdowns open.** Settings ▸ Appearance has a Dropdown
+  Menus preference: Compact keeps the current capped picker sizes, while
+  GitHub Desktop extends Current repository, Current worktree and Current
+  branch to the bottom of the window and leaves the Fetch origin menu
+  content-sized, matching GitHub Desktop.
 - **GitHub Desktop as a second theme family.** Settings ▸ Appearance now picks
   a theme family (Zed One or GitHub Desktop) independently of the
   Light / Dark / System appearance. The GitHub Desktop family uses that app's
@@ -29,6 +39,9 @@
 
 ### Fixed
 
+- **The Current Worktree picker no longer paints under the panel splitter.**
+  The dropdown is mounted above the resizable panels, Escape closes it and
+  returns focus to the Current Worktree toolbar control.
 - **"Bring my changes" branch switch now works and reports failures inside the
   dialog.** Bring first tries a plain checkout; when local changes would be
   overwritten, GitSpark saves them in a temporary stash, switches and reapplies

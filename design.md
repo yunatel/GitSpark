@@ -482,6 +482,13 @@ worktree section took the vacated slot, because it sits directly above the
 sidebar and the sidebar lists that worktree's changes. The repository *list*
 did not disappear: it is what `+` opens, and picking from it opens a new tab.
 
+This tab strip is the default **Tabs** value of the Repository Display setting
+in Appearance. **GitHub Desktop** replaces it with four toolbar blocks:
+Current repository, Current worktree (only when more than one worktree
+exists), Current branch and Fetch origin. Switching representations preserves
+the active repository, tab order, selected worktree, branch and pending network
+operation.
+
 That list is a **drop-down under `+`**, not a panel. It began as a sidebar
 takeover, which meant clicking a control at the far right of the window made a
 panel appear at the far left — the two were never visibly connected.
@@ -592,6 +599,14 @@ The list loads lazily on open rather than on every refresh: it is a separate
 from the snapshot alone. The call is synchronous because it reads a few
 administrative files and returns in single-digit milliseconds — threading it
 would make the panel open empty and fill in late.
+
+The Appearance **Dropdown Menus** setting controls picker geometry
+independently of the toolbar layout. **Compact** (default) keeps the capped
+panels. **GitHub Desktop** opens Current repository, Current worktree and
+Current branch down to the bottom of the window; the Fetch origin menu stays
+content-sized because it is a multi-option menu rather than a foldout. The
+Current Worktree overlay is mounted at the window root so it always paints
+above the resizable-panel splitter.
 
 ### 8.11 Text field
 
