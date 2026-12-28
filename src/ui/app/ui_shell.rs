@@ -145,7 +145,7 @@ impl Render for GitSparkApp {
         let worktree_toolbar_visible =
             !gd_layout || (self.repo.snapshot.is_some() && self.repo.worktrees.len() > 1);
         let gd_widths = self
-            .gd_display_widths(window_width, worktree_toolbar_visible)
+            .gd_toolbar_widths(window_width, worktree_toolbar_visible)
             .scaled(zoom_factor);
         let gd_handle_width =
             crate::ui::toolbar::GD_TOOLBAR_RESIZE_HANDLE_WIDTH * zoom_factor;
@@ -1376,9 +1376,14 @@ impl GitSparkApp {
             .border_b_1()
             .border_color(theme::toolbar_border())
             .child(
-                self.render_branch_section(cx)
+                // The section owns an internal `flex_1`. Put the fixed width
+                // on a plain wrapper so it cannot collapse to its content and
+                // move the command block away from the dropdown anchor.
+                div()
                     .flex_none()
-                    .w(px(toolbar::BRANCH_SECTION_WIDTH)),
+                    .w(px(toolbar::BRANCH_SECTION_WIDTH))
+                    .h_full()
+                    .child(self.render_branch_section(cx)),
             )
             // The Divider paints as an absolute 1px line. Give it a real
             // layout slot so the command block starts after that slot and the

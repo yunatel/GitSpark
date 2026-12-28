@@ -565,11 +565,9 @@ three right blocks use GitHub Desktop's resizable widths:
   network last;
 - the sidebar limit is computed from the effective widths of those right
   blocks, so a block the user widened is preserved rather than squeezed or
-  clipped when the sidebar reaches its maximum; those base widths are resolved
-  once for the window, and visible right blocks then share any remaining free
-  toolbar width equally like GitHub Desktop's flex-grow buttons, so there is
-  no empty strip at the right; at the sidebar limit the free width is zero, so
-  block boundaries do not jump there;
+  clipped when the sidebar reaches its maximum; those widths are computed
+  once for the window and not recomputed while the sidebar moves, so block
+  boundaries do not shift at the limit;
 - GD widths are CSS-like logical pixels and scale with the app zoom;
 - dragging an edge stores the width, a double-click resets that block to its
   230px default (250px for the sidebar), and window resizing re-constrains the
@@ -649,5 +647,7 @@ so hovering an item cannot leave a small dot in a rounded corner. The command
 block menu (`Fetch origin` / `Pull origin` / `Push origin`) must have its left
 edge exactly aligned with the start of that block in both menu modes and both
 toolbar layouts, not with its caret and not one pixel to the right. In Tabs the
-vertical divider must occupy its 1px layout slot so the block position and the
-dropdown anchor use the same coordinate.
+vertical divider must occupy its 1px layout slot, and the Current Branch
+section's 300px width must live on a plain wrapper (the section itself owns
+`flex_1` and otherwise collapses to its content width), so the block position
+and the dropdown anchor use the same coordinate.

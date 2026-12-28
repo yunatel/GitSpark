@@ -224,37 +224,6 @@ pub fn gd_toolbar_widths(
     }
 }
 
-/// Fill the remaining toolbar width the way GitHub Desktop's flex-grow toolbar
-/// buttons do. At the sidebar limit the free width is zero, so this leaves the
-/// resolved base widths unchanged there.
-pub fn fill_gd_right_toolbar(
-    widths: GdToolbarWidths,
-    available: f32,
-    show_worktree: bool,
-) -> GdToolbarWidths {
-    let visible_buttons = if show_worktree { 3.0 } else { 2.0 };
-    let base_sum = if show_worktree {
-        widths.worktree + widths.branch + widths.network
-    } else {
-        widths.branch + widths.network
-    };
-    let extra = ((available - base_sum).max(0.0)) / visible_buttons;
-    if extra == 0.0 {
-        return widths;
-    }
-
-    GdToolbarWidths {
-        worktree: if show_worktree {
-            widths.worktree + extra
-        } else {
-            widths.worktree
-        },
-        branch: widths.branch + extra,
-        network: widths.network + extra,
-        ..widths
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Icon source — either a built-in IconName or a custom SVG path
 // ---------------------------------------------------------------------------
@@ -630,7 +599,7 @@ pub fn vertical_divider() -> Divider {
 mod tests {
     use super::{
         GD_SIDEBAR_MIN_WIDTH, GdToolbarWidthRequest, TABS_TOOLBAR_RESERVED_WIDTH,
-        fill_gd_right_toolbar, gd_toolbar_widths, tabs_sidebar_width,
+        gd_toolbar_widths, tabs_sidebar_width,
     };
 
     #[test]
@@ -755,32 +724,6 @@ mod tests {
                 .abs()
                 < 0.01
         );
-    }
-
-    #[test]
-    fn right_blocks_fill_free_toolbar_space_but_not_past_the_limit() {
-        let request = GdToolbarWidthRequest {
-            sidebar: 1230.0,
-            ..GdToolbarWidthRequest::default()
-        };
-        let base = gd_toolbar_widths(1920.0, false, request);
-        let filled = fill_gd_right_toolbar(base, 1920.0 - base.sidebar, false);
-        assert_eq!(filled.branch, 345.0);
-        assert_eq!(filled.network, 345.0);
-        assert!((filled.branch + filled.network + filled.sidebar - 1920.0).abs() < 0.01);
-
-        let at_max = gd_toolbar_widths(
-            1920.0,
-            false,
-            GdToolbarWidthRequest {
-                sidebar: 10_000.0,
-                ..request
-            },
-        );
-        let no_free = fill_gd_right_toolbar(at_max, 1920.0 - at_max.sidebar, false);
-        assert_eq!(no_free.sidebar, 1460.0);
-        assert_eq!(no_free.branch, 230.0);
-        assert_eq!(no_free.network, 230.0);
     }
 
     #[test]
