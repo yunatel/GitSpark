@@ -9,7 +9,7 @@ use std::{env, process::Command};
 use gpui::prelude::FluentBuilder as _;
 use gpui::*;
 use gpui_component::button::{Button, ButtonCustomVariant, ButtonVariants};
-use gpui_component::resizable::{ResizableState, h_resizable, resizable_panel};
+use gpui_component::resizable::{h_resizable, resizable_panel};
 use gpui_component::scroll::ScrollableElement;
 use gpui_component::tag::Tag;
 use gpui_component::{Disableable, Icon, IconName, Sizable, h_flex, v_flex};
@@ -331,7 +331,6 @@ pub struct GitSparkApp {
     /// enabled/disabled menu state changes; macOS keeps the system menu bar.
     pub(crate) menu_bar: Option<Entity<crate::ui::titlebar::MenuBar>>,
     pub(crate) menu_bar_availability: Option<crate::MenuAvailability>,
-    main_panels: Entity<ResizableState>,
     /// Pointer x at the last GitHub Desktop resize-drag event. The drag
     /// payload identifies the handle; applying relative deltas keeps the
     /// gesture stable even when the layout re-clamps the width mid-drag.
@@ -465,7 +464,6 @@ impl GitSparkApp {
             _automation: automation,
             menu_bar: None,
             menu_bar_availability: None,
-            main_panels: cx.new(|_| ResizableState::default()),
             gd_resize_last_x: None,
         };
 

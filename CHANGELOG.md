@@ -11,13 +11,15 @@
   the repository has more than one worktree. Current repository matches the
   Changes/History sidebar width; the other blocks use GitHub Desktop's
   resizable widths described below instead of stretching across the row.
-- **GitHub Desktop width behavior for that toolbar.** In the GitHub Desktop
-  layout the sidebar defaults to 250px, has a 220px minimum, and expands up to
-  the window width minus the reserved space for the visible right blocks.
-  Current worktree, Current branch and Fetch origin default to 230px each and
-  can be resized from their right edge, with their limits derived from the
-  available space in GitHub Desktop's priority order. Double-click an edge to
-  reset it; widths persist and are re-constrained as the window is resized.
+- **GitHub Desktop width behavior for the sidebar and toolbar.** Tabs and
+  GitHub Desktop now share one resizable sidebar model: 250px by default,
+  220px minimum, and a window-derived maximum instead of a fixed 400px cap.
+  Tabs reserves its existing right toolbar width; GitHub Desktop reserves the
+  effective widths of Current worktree, Current branch and Fetch origin. Those
+  blocks default to 230px each and can be resized from their right edge,
+  without being squeezed or clipped when the sidebar reaches its limit. GD
+  widths scale with app zoom. Double-click an edge to reset it; widths persist
+  and are re-constrained as the window is resized.
 - **Choose how toolbar dropdowns open.** Settings ▸ Appearance has a Dropdown
   Menus preference: Compact keeps the current capped picker sizes, while
   GitHub Desktop extends Current repository, Current worktree and Current
@@ -25,7 +27,8 @@
   origin menu content-sized, matching GitHub Desktop. When Repository Display
   is also GitHub Desktop, the Current repository dropdown matches the
   Changes/History sidebar width; in the Tabs layout, or in Compact mode, its
-  width stays fixed.
+  width stays fixed. The Fetch origin dropdown is left-aligned with the start
+  of the network toolbar block in both menu modes, not with the caret.
 - **Optional menu backdrop dimming.** Settings ▸ Appearance adds a Menu
   Backdrop preference. Off keeps the transparent backdrop; GitHub Desktop dims
   the content behind any open toolbar menu with the same 40% black (light) and

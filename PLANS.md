@@ -553,16 +553,20 @@ persisted preference:
   GitHub Desktop's resizable widths instead of stretching across the rest of
   the row.
 
-The GitHub Desktop layout uses that app's width constraints rather than a
-fixed sidebar maximum:
+The sidebar uses the same width model in both layouts rather than a fixed
+maximum: it defaults to 250px, has a 220px minimum, and its maximum is the
+window width minus the space needed by the right toolbar. In Tabs that is the
+existing branch + divider + network total (532px). In GitHub Desktop the
+three right blocks use GitHub Desktop's resizable widths:
 
-- the sidebar defaults to 250px, has a 220px minimum, and its maximum is the
-  window width minus the minimum space reserved for the visible right blocks
-  (230px each for branch, network and, when visible, worktree);
-- the worktree, branch and network blocks default to 230px each and are
-  resizable from their right edge; their minimums and maximums are derived
-  from the space left after the sidebar, with worktree priority first, branch
-  second and network last;
+- worktree, branch and network default to 230px each and are resizable from
+  their right edge; their minimums and maximums are derived from the space
+  left after the sidebar, with worktree priority first, branch second and
+  network last;
+- the sidebar limit is computed from the effective widths of those right
+  blocks, so a block the user widened is preserved rather than squeezed or
+  clipped when the sidebar reaches its maximum;
+- GD widths are CSS-like logical pixels and scale with the app zoom;
 - dragging an edge stores the width, a double-click resets that block to its
   230px default (250px for the sidebar), and window resizing re-constrains the
   displayed widths without discarding the stored value.
@@ -576,7 +580,10 @@ Appearance also gets an independent **Dropdown Menus** preference:
   In this mode, when Repository Display is also GitHub Desktop, the
   `Current repository` dropdown is exactly as wide as the Changes/History
   sidebar. In Tabs layout, or in Compact menu mode, it keeps its current fixed
-  width.
+  width. In both Compact and GitHub Desktop menu modes the `Fetch origin`
+  dropdown's left edge aligns with the start of the network toolbar block
+  (where `Pull origin` / `Push origin` / `Fetch origin` begins), not with the
+  caret.
 
 Appearance also gets an independent **Menu Backdrop** preference: **Off**
 keeps the transparent backdrop (the default), while **GitHub Desktop** dims

@@ -623,17 +623,23 @@ keeps the transparent backdrop. All toolbar pickers are mounted at the window
 root so their panels and this backdrop paint above the resizable-panel
 splitter, and they end above the status bar.
 
-In the GitHub Desktop layout the sidebar and the three right toolbar blocks use
-GitHub Desktop's resizable widths. The sidebar defaults to 250px with a 220px
-minimum; its maximum is the window width minus 230px per visible right block.
-That reserves the default space for worktree, branch and network (worktree is
-absent for single-worktree repositories). The right blocks default to 230px
-each, have 6px-wide resize handles centered on their right edges, and compute
-their limits from the space left after the sidebar in worktree → branch →
-network order. A double-click on a handle restores its default (250px for the
-sidebar). Widths are persisted; when the window narrows, the displayed values
-are constrained without discarding the stored value, so they return when the
-window grows.
+The sidebar uses the same resize behavior in both layouts: 250px by default,
+220px minimum, and a maximum of the window width minus the space needed by
+the right toolbar. Tabs reserves its existing branch + divider + network total
+(532px). The GitHub Desktop layout uses that app's resizable right blocks:
+worktree, branch and network default to 230px each, have 6px-wide handles
+centered on their right edges, and compute their limits from the space left
+after the sidebar in worktree → branch → network order. The sidebar maximum
+is computed from the effective right-block widths, so widened blocks are not
+squeezed or clipped when the sidebar reaches its limit. A double-click on a
+handle restores its default (250px for the sidebar). GD widths are CSS-like
+logical pixels and scale with app zoom. Widths are persisted; when the window
+narrows, the displayed values are constrained without discarding the stored
+value, so they return when the window grows.
+
+The `Fetch origin` dropdown is left-aligned with the start of the network
+toolbar block in both Compact and GitHub Desktop menu modes, not with its
+caret.
 
 ### 8.11 Text field
 

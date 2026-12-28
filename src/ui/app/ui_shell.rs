@@ -144,24 +144,23 @@ impl Render for GitSparkApp {
             .max(theme::z(theme::TOOLBAR_HEIGHT) / px(1.0));
         let worktree_toolbar_visible =
             !gd_layout || (self.repo.snapshot.is_some() && self.repo.worktrees.len() > 1);
-        let gd_widths = self.gd_toolbar_widths(window_width, worktree_toolbar_visible);
+        let gd_widths = self
+            .gd_toolbar_widths(window_width, worktree_toolbar_visible)
+            .scaled(zoom_factor);
+        let gd_handle_width =
+            crate::ui::toolbar::GD_TOOLBAR_RESIZE_HANDLE_WIDTH * zoom_factor;
         let sidebar_width = if gd_layout {
             gd_widths.sidebar
         } else {
-            self.main_panels
-                .read(cx)
-                .sizes()
-                .first()
-                .map(|width| *width / px(1.0))
-                .unwrap_or(260.0)
+            self.tabs_sidebar_width(window_width)
         };
 
-        // Build toolbar parts separately — they go into the resizable columns.
-        // The GD layout keeps that column split: its Current repository block
-        // sits over the sidebar, so its width always matches the sidebar, and
-        // the remaining blocks use the constrained GitHub Desktop widths.
+        // Build toolbar parts separately — they go into the two columns. In
+        // GD the Current repository block sits over the sidebar, so its width
+        // always matches; the right blocks use constrained GD widths.
         let (toolbar_left, toolbar_right) = if gd_layout {
-            let (left, right) = self.render_gd_toolbar_parts(gd_widths, cx);
+            let (left, right) =
+                self.render_gd_toolbar_parts(gd_widths, gd_handle_width, cx);
             (Some(left), Some(right))
         } else {
             let (left, right) = self.render_toolbar_parts(cx);
@@ -294,51 +293,38 @@ impl Render for GitSparkApp {
                 .into_any_element()
         };
 
-        let main_panels: AnyElement = if gd_layout {
-            // GitHub Desktop derives both edges from the window instead of a
-            // fixed width range. The sidebar keeps its full column height and
-            // its resize handle overlays the boundary, as GD's does.
-            h_flex()
-                .relative()
-                .size_full()
-                .min_h_0()
-                .child(
-                    div()
-                        .w(px(gd_widths.sidebar))
-                        .h_full()
-                        .flex_none()
-                        .min_h_0()
-                        .child(left_column),
+        // Both layouts derive the sidebar edge from the window instead of a
+        // fixed width range. The sidebar keeps its full column height and its
+        // resize handle overlays the boundary, as GitHub Desktop's does.
+        let main_panels: AnyElement = h_flex()
+            .relative()
+            .size_full()
+            .min_h_0()
+            .child(
+                div()
+                    .w(px(sidebar_width))
+                    .h_full()
+                    .flex_none()
+                    .min_h_0()
+                    .child(left_column),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .min_h_0()
+                    .relative()
+                    .child(right_column),
+            )
+            .child(
+                self.render_gd_resize_handle(
+                    crate::ui::toolbar::GdResizeHandle::Sidebar,
+                    cx,
                 )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .h_full()
-                        .min_h_0()
-                        .relative()
-                        .child(right_column),
-                )
-                .child(
-                    self.render_gd_resize_handle(
-                        crate::ui::toolbar::GdResizeHandle::Sidebar,
-                        cx,
-                    )
-                    .left(px(gd_widths.sidebar - 3.0)),
-                )
-                .into_any_element()
-        } else {
-            h_resizable("main-panels")
-                .with_state(&self.main_panels)
-                .child(
-                    resizable_panel()
-                        .size(px(260.0))
-                        .size_range(px(200.0)..px(400.0))
-                        .child(left_column),
-                )
-                .child(resizable_panel().child(right_column))
-                .into_any_element()
-        };
+                .left(px(sidebar_width - gd_handle_width / 2.0)),
+            )
+            .into_any_element();
         let main_content = div().w_full().flex_1().min_h_0().child(main_panels);
 
         let mut root = v_flex()
@@ -1607,6 +1593,7 @@ impl GitSparkApp {
     fn render_gd_toolbar_parts(
         &self,
         widths: crate::ui::toolbar::GdToolbarWidths,
+        handle_width: f32,
         cx: &mut Context<Self>,
     ) -> (Div, Div) {
         use crate::ui::toolbar;
@@ -1672,17 +1659,17 @@ impl GitSparkApp {
         if worktree_visible {
             right = right.child(
                 self.render_gd_resize_handle(toolbar::GdResizeHandle::Worktree, cx)
-                    .left(px(widths.worktree - 3.0)),
+                    .left(px(widths.worktree - handle_width / 2.0)),
             );
         }
         right = right
             .child(
                 self.render_gd_resize_handle(toolbar::GdResizeHandle::Branch, cx)
-                    .left(px(branch_right - 3.0)),
+                    .left(px(branch_right - handle_width / 2.0)),
             )
             .child(
                 self.render_gd_resize_handle(toolbar::GdResizeHandle::Network, cx)
-                    .left(px(network_right - 3.0)),
+                    .left(px(network_right - handle_width / 2.0)),
             );
 
         (left, right)
@@ -1702,7 +1689,7 @@ impl GitSparkApp {
             .absolute()
             .top_0()
             .h_full()
-            .w(px(toolbar::GD_TOOLBAR_RESIZE_HANDLE_WIDTH))
+            .w(theme::z(toolbar::GD_TOOLBAR_RESIZE_HANDLE_WIDTH))
             .cursor_ew_resize()
             .occlude()
             .on_mouse_down(
@@ -1746,10 +1733,18 @@ impl GitSparkApp {
         let handle = event.drag(cx).handle;
         let window_width = window.bounds().size.width / px(1.0);
         let show_worktree = self.repo.snapshot.is_some() && self.repo.worktrees.len() > 1;
-        let width = self
-            .gd_toolbar_widths(window_width, show_worktree)
-            .width(handle)
-            + delta;
+        let width = if handle == crate::ui::toolbar::GdResizeHandle::Sidebar
+            && self.repository_display() != RepositoryDisplay::GitHubDesktop
+        {
+            // Tabs keeps its right toolbar blocks in physical pixels, unlike
+            // the zoom-scaled GitHub Desktop layout.
+            self.tabs_sidebar_width(window_width) + delta
+        } else {
+            let delta = delta / self.zoom_factor();
+            self.gd_toolbar_widths(window_width, show_worktree)
+                .width(handle)
+                + delta
+        };
         self.commit_gd_toolbar_width(handle, width, window_width, show_worktree);
         cx.notify();
     }
@@ -4523,6 +4518,8 @@ fn render_toolbar_selector_overlay(
                 )
             });
     if shows_network {
+        // The panel starts with the network block itself (the Pull/Push/Fetch
+        // area), never with the caret at the block's right edge.
         let left = sidebar_width
             + if gd_layout {
                 (if worktree_toolbar_visible {

@@ -3177,7 +3177,7 @@ impl GitSparkApp {
     ) -> crate::ui::toolbar::GdToolbarWidthRequest {
         let defaults = crate::ui::toolbar::GdToolbarWidthRequest::default();
         crate::ui::toolbar::GdToolbarWidthRequest {
-            sidebar: self.settings.gd_sidebar_width.unwrap_or(defaults.sidebar),
+            sidebar: self.settings.sidebar_width.unwrap_or(defaults.sidebar),
             worktree: self.settings.gd_worktree_width.unwrap_or(defaults.worktree),
             branch: self.settings.gd_branch_width.unwrap_or(defaults.branch),
             network: self.settings.gd_network_width.unwrap_or(defaults.network),
@@ -3189,10 +3189,27 @@ impl GitSparkApp {
         window_width: f32,
         show_worktree: bool,
     ) -> crate::ui::toolbar::GdToolbarWidths {
+        // Stored GD widths are CSS-like logical pixels, like GitHub Desktop's.
+        // The app's zoom changes the physical size of those widths, so resolve
+        // the constraints in logical space and scale only when rendering.
+        let logical_window_width = window_width / self.zoom_factor();
         crate::ui::toolbar::gd_toolbar_widths(
-            window_width,
+            logical_window_width,
             show_worktree,
             self.gd_toolbar_width_request(),
+        )
+    }
+
+    pub(crate) fn zoom_factor(&self) -> f32 {
+        self.rem_size / super::DEFAULT_REM_SIZE
+    }
+
+    pub(crate) fn tabs_sidebar_width(&self, window_width: f32) -> f32 {
+        crate::ui::toolbar::tabs_sidebar_width(
+            window_width,
+            self.settings
+                .sidebar_width
+                .unwrap_or(crate::ui::toolbar::GD_SIDEBAR_DEFAULT_WIDTH),
         )
     }
 
@@ -3204,7 +3221,7 @@ impl GitSparkApp {
         use crate::ui::toolbar::GdResizeHandle;
 
         match handle {
-            GdResizeHandle::Sidebar => self.settings.gd_sidebar_width = Some(width),
+            GdResizeHandle::Sidebar => self.settings.sidebar_width = Some(width),
             GdResizeHandle::Worktree => self.settings.gd_worktree_width = Some(width),
             GdResizeHandle::Branch => self.settings.gd_branch_width = Some(width),
             GdResizeHandle::Network => self.settings.gd_network_width = Some(width),
@@ -3221,11 +3238,22 @@ impl GitSparkApp {
         window_width: f32,
         show_worktree: bool,
     ) {
+        if handle == crate::ui::toolbar::GdResizeHandle::Sidebar
+            && self.repository_display() != RepositoryDisplay::GitHubDesktop
+        {
+            let width = crate::ui::toolbar::tabs_sidebar_width(window_width, width);
+            self.set_gd_toolbar_width(handle, width);
+            return;
+        }
+
         let request = self
             .gd_toolbar_width_request()
             .with_width(handle, width);
-        let widths =
-            crate::ui::toolbar::gd_toolbar_widths(window_width, show_worktree, request);
+        let widths = crate::ui::toolbar::gd_toolbar_widths(
+            window_width / self.zoom_factor(),
+            show_worktree,
+            request,
+        );
         self.set_gd_toolbar_width(handle, widths.width(handle));
     }
 

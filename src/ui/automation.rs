@@ -418,7 +418,7 @@ struct AutomationSnapshot {
     repository_display: String,
     menu_display: String,
     menu_backdrop: String,
-    gd_sidebar_width: f32,
+    sidebar_width: f32,
     gd_worktree_width: f32,
     gd_branch_width: f32,
     gd_network_width: f32,
@@ -959,6 +959,12 @@ impl GitSparkApp {
             self.settings.window_size.width,
             self.repo.snapshot.is_some() && self.repo.worktrees.len() > 1,
         );
+        let sidebar_width =
+            if self.repository_display() == RepositoryDisplay::GitHubDesktop {
+                gd_widths.sidebar
+            } else {
+                self.tabs_sidebar_width(self.settings.window_size.width)
+            };
         AutomationSnapshot {
             repo: self
                 .repo
@@ -1066,7 +1072,7 @@ impl GitSparkApp {
             repository_display: self.repository_display().as_str().to_string(),
             menu_display: self.menu_display().as_str().to_string(),
             menu_backdrop: self.menu_backdrop().as_str().to_string(),
-            gd_sidebar_width: gd_widths.sidebar,
+            sidebar_width,
             gd_worktree_width: gd_widths.worktree,
             gd_branch_width: gd_widths.branch,
             gd_network_width: gd_widths.network,
