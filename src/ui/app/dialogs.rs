@@ -128,6 +128,7 @@ pub(super) fn render_active_dialog(
 
 pub(super) fn render_network_dropdown_overlay(
     app: &GitSparkApp,
+    left_offset: f32,
     cx: &mut Context<GitSparkApp>,
 ) -> Div {
     let backdrop = div()
@@ -152,11 +153,7 @@ pub(super) fn render_network_dropdown_overlay(
         .top(theme::z(theme::TOOLBAR_HEIGHT))
         .left_0()
         .w_full()
-        .child(
-            div()
-                .flex_none()
-                .w(px(crate::ui::toolbar::network_dropdown_left_offset())),
-        )
+        .child(div().flex_none().w(px(left_offset)))
         .child(panel);
 
     div()

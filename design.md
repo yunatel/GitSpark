@@ -489,6 +489,11 @@ exists), Current branch and Fetch origin. Switching representations preserves
 the active repository, tab order, selected worktree, branch and pending network
 operation.
 
+The GitHub Desktop layout keeps the column split: Current repository sits
+above the sidebar and takes its width, so the first block stays aligned when
+the sidebar is resized. Current worktree (220px), Current branch (300px) and
+Fetch origin (231px) use fixed widths and are not stretched across the row.
+
 That list is a **drop-down under `+`**, not a panel. It began as a sidebar
 takeover, which meant clicking a control at the far right of the window made a
 panel appear at the far left — the two were never visibly connected.

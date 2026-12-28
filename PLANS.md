@@ -548,6 +548,9 @@ persisted preference:
 - **GitHub Desktop:** replace the tabs with four blocks: `Current repository`,
   `Current worktree`, `Current branch` and `Fetch origin`. Show
   `Current worktree` only when the repository has more than one worktree.
+  The `Current repository` block spans the Changes/History sidebar width, so
+  it stays aligned with that sidebar when resized. The remaining blocks use
+  fixed widths instead of stretching across the rest of the row.
 
 Appearance also gets an independent **Dropdown Menus** preference:
 

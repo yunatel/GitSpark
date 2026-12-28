@@ -21,6 +21,7 @@ pub(super) fn render_branch_selector_overlay(
     app: &GitSparkApp,
     branch_filter_focused: bool,
     menu_fill_height: Option<f32>,
+    left_offset: f32,
     cx: &mut Context<GitSparkApp>,
 ) -> Div {
     let backdrop = div()
@@ -44,7 +45,7 @@ pub(super) fn render_branch_selector_overlay(
         .top(theme::z(theme::TOOLBAR_HEIGHT))
         // The branch section is the right panel's first child, so its own
         // left edge already lines up with the panel's — no offset needed.
-        .left_0()
+        .left(px(left_offset))
         .w(px(360.0))
         .h(px(menu_fill_height.unwrap_or(486.0)))
         .occlude()

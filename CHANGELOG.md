@@ -8,7 +8,9 @@
   offers Tabs (the existing GitSpark tab strip, the default) or GitHub Desktop,
   which replaces the tabs with Current repository, Current worktree, Current
   branch and Fetch origin toolbar blocks. Current worktree appears only when
-  the repository has more than one worktree.
+  the repository has more than one worktree. Current repository matches the
+  Changes/History sidebar width; the other blocks keep fixed widths instead of
+  stretching across the row.
 - **Choose how toolbar dropdowns open.** Settings ▸ Appearance has a Dropdown
   Menus preference: Compact keeps the current capped picker sizes, while
   GitHub Desktop extends Current repository, Current worktree and Current
