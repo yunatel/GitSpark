@@ -32,8 +32,9 @@
 - **"Bring my changes" branch switch now works and reports failures inside the
   dialog.** Bring first tries a plain checkout; when local changes would be
   overwritten, GitSpark saves them in a temporary stash, switches and reapplies
-  them. A failed switch restores the stash, an existing GitSpark stash is not
-  replaced, and the temporary stash is associated with the target branch. A
+  them. An existing GitSpark stash is not replaced, and the temporary stash is
+  associated with the target branch. If the second checkout fails after that
+  stash was created, it is left in place rather than restored automatically. A
   conflicting re-apply — for example a modified file that exists only on the
   source branch — leaves the conflict and the stash visible on the new branch
   for manual resolution, as in GitHub Desktop; the warning explains what

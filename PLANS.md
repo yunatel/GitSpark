@@ -268,12 +268,13 @@ would be overwritten by checkout*. That error matches
 sets `ActiveDialog::StashAndSwitch` again — the same dialog the user just
 confirmed reopens, which reads as a dead button.
 
-Fix the bring-changes flow: stash → switch → re-apply (pop) the stash, and
-restore it if the switch fails, instead of attempting a bare `git switch`.
-Surface failures in the dialog (or at least a visible error) rather than
-silently reopening it; the same applies when `git stash push -u` fails in the
-**Leave my changes** path, where the dialog closes and the error only reaches
-the status bar.
+Fix the bring-changes flow to follow GitHub Desktop: try a plain checkout
+first; if local changes would be overwritten, stash → switch → re-apply (pop)
+the stash. If the second switch fails after the stash was created, leave the
+stash in place rather than restoring it automatically. Surface failures in the
+dialog (or at least a visible error) rather than silently reopening it; the
+same applies when `git stash push -u` fails in the **Leave my changes** path,
+where the dialog closes and the error only reaches the status bar.
 
 On failure, keep focus inside the dialog, show the error there, and move focus
 to it or announce it so keyboard and screen-reader users notice it instead of
@@ -286,12 +287,13 @@ because local changes would be overwritten does it create a temporary stash
 SHA. As in GitHub Desktop, the temporary stash is associated with the target
 branch, so a conflicting pop (for example a file that exists only on the
 source branch) leaves the conflict and the stash visible on the new branch for
-manual resolution. A failed switch restores the stash. If restoring after a
-successful switch conflicts or otherwise fails, the branch stays switched, the
-dialog closes and the warning says the changes remain in the stash; Leave
-failures after the stash was created behave the same way. Failures before any
-mutation keep the dialog open with the error inside it, and the error receives
-focus.
+manual resolution. If the second switch fails after the stash was created, the
+stash is not restored automatically; it stays in the repository, as in GitHub
+Desktop. If restoring after a successful switch conflicts or otherwise fails,
+the branch stays switched, the dialog closes and the warning says the changes
+remain in the stash; Leave failures after the stash was created behave the
+same way. Failures before any mutation keep the dialog open with the error
+inside it, and the error receives focus.
 
 Relevant code: `switch_branch_with_changes` and `stash_and_switch_branch` in
 `src/ui/app/operations.rs`, `AppEvent::BranchSwitchWithChanges` in

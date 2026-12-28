@@ -1010,36 +1010,38 @@ impl GitClient {
                     }
                 };
 
-                if let Err(switch_error) = self.switch_branch_only(&repo_path, branch_name) {
-                    return match self.restore_switch_stash(&repo_path, &stash_sha) {
-                        Ok(()) => Ok(BranchSwitchOutcome::NotSwitched {
-                            error: format!("{switch_error:#}"),
-                            changes_stashed: false,
-                            snapshot: None,
-                        }),
-                        Err(restore_error) => {
-                            let snapshot = self.snapshot(&repo_path).ok();
-                            Ok(BranchSwitchOutcome::NotSwitched {
-                                error: format!(
-                                    "Could not switch to '{branch_name}': {switch_error:#}\nYour changes could not be restored and remain in the stash: {restore_error:#}"
-                                ),
-                                changes_stashed: true,
-                                snapshot,
-                            })
-                        }
-                    };
-                }
-
-                match self.restore_switch_stash(&repo_path, &stash_sha) {
-                    Ok(()) => Ok(self.branch_switched_outcome(&repo_path, None)),
-                    Err(error) => Ok(self.branch_switched_outcome(
-                        &repo_path,
-                        Some(format!(
-                            "Your changes could not be restored after switching to '{branch_name}' and remain in the stash: {error:#}"
-                        )),
-                    )),
-                }
+                Ok(self.complete_bring_after_stash(&repo_path, branch_name, &stash_sha))
             }
+        }
+    }
+
+    /// Finish a Bring operation after the transient stash has been created.
+    ///
+    /// GitHub Desktop does not restore the stash if this second checkout
+    /// fails: the checkout error is reported and the stash stays in the
+    /// repository, associated with the target branch.
+    fn complete_bring_after_stash(
+        &self,
+        repo_path: &Path,
+        branch_name: &str,
+        stash_sha: &str,
+    ) -> BranchSwitchOutcome {
+        if let Err(error) = self.switch_branch_only(repo_path, branch_name) {
+            return BranchSwitchOutcome::NotSwitched {
+                error: format!("{error:#}"),
+                changes_stashed: true,
+                snapshot: self.snapshot(repo_path).ok(),
+            };
+        }
+
+        match self.restore_switch_stash(repo_path, stash_sha) {
+            Ok(()) => self.branch_switched_outcome(repo_path, None),
+            Err(error) => self.branch_switched_outcome(
+                repo_path,
+                Some(format!(
+                    "Your changes could not be restored after switching to '{branch_name}' and remain in the stash: {error:#}"
+                )),
+            ),
         }
     }
 
@@ -4203,8 +4205,8 @@ mod tests {
     }
 
     #[test]
-    fn restores_switch_stash_when_the_checkout_fails() {
-        let repo = setup_switch_repo("restore-after-failed-switch");
+    fn bring_changes_keeps_stash_when_the_second_checkout_fails() {
+        let repo = setup_switch_repo("stash-after-failed-switch");
         fs::write(
             repo.join("README.md"),
             "MAIN LOCAL\ntwo\nthree\nfour\nfive\n",
@@ -4215,20 +4217,33 @@ mod tests {
             .create_switch_stash(&repo, "feature")
             .unwrap()
             .expect("stash should be created for local changes");
-        let worktree = add_worktree_for_branch(&repo, "feature", "restore-failure");
+        let worktree = add_worktree_for_branch(&repo, "feature", "second-bring-failure");
 
-        assert!(
-            git.switch_branch_only(&repo, "feature").is_err(),
-            "switching to a branch checked out in another worktree must fail"
-        );
+        let outcome = git.complete_bring_after_stash(&repo, "feature", &stash_sha);
+        match outcome {
+            BranchSwitchOutcome::NotSwitched {
+                error,
+                changes_stashed,
+                snapshot,
+            } => {
+                assert!(changes_stashed);
+                assert!(!error.is_empty());
+                assert_eq!(snapshot.expect("snapshot").repo.current_branch, "main");
+            }
+            BranchSwitchOutcome::Switched { .. } => {
+                panic!("switching to a branch checked out in another worktree must fail")
+            }
+        }
+
         assert_eq!(run_git(&repo, &["branch", "--show-current"]).trim(), "main");
-
-        git.restore_switch_stash(&repo, &stash_sha).unwrap();
         assert_eq!(
             fs::read_to_string(repo.join("README.md")).unwrap(),
-            "MAIN LOCAL\ntwo\nthree\nfour\nfive\n"
+            "one\ntwo\nthree\nfour\nfive\n"
         );
-        assert_eq!(run_git(&repo, &["stash", "list"]).trim(), "");
+        let stashes = run_git(&repo, &["stash", "list", "--format=%s"]);
+        assert_eq!(stashes.lines().count(), 1);
+        assert!(stashes.contains("GitSpark stash for feature"), "{stashes}");
+        assert_eq!(run_git(&repo, &["status", "--short"]).trim(), "");
 
         remove_worktree(&repo, &worktree);
         let _ = fs::remove_dir_all(repo);
