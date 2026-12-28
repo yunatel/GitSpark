@@ -550,7 +550,22 @@ persisted preference:
   `Current worktree` only when the repository has more than one worktree.
   The `Current repository` block spans the Changes/History sidebar width, so
   it stays aligned with that sidebar when resized. The remaining blocks use
-  fixed widths instead of stretching across the rest of the row.
+  GitHub Desktop's resizable widths instead of stretching across the rest of
+  the row.
+
+The GitHub Desktop layout uses that app's width constraints rather than a
+fixed sidebar maximum:
+
+- the sidebar defaults to 250px, has a 220px minimum, and its maximum is the
+  window width minus the minimum space reserved for the visible right blocks
+  (230px each for branch, network and, when visible, worktree);
+- the worktree, branch and network blocks default to 230px each and are
+  resizable from their right edge; their minimums and maximums are derived
+  from the space left after the sidebar, with worktree priority first, branch
+  second and network last;
+- dragging an edge stores the width, a double-click resets that block to its
+  230px default (250px for the sidebar), and window resizing re-constrains the
+  displayed widths without discarding the stored value.
 
 Appearance also gets an independent **Dropdown Menus** preference:
 

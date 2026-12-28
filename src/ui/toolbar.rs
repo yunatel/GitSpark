@@ -18,11 +18,160 @@ const SECTION_GAP: f32 = 10.0;
 const CARET_ICON_SIZE: f32 = 10.0;
 const BADGE_PILL_RADIUS: f32 = 8.0;
 
-pub const WORKTREE_SECTION_WIDTH: f32 = 220.0;
 pub const BRANCH_SECTION_WIDTH: f32 = 300.0;
 pub const NETWORK_SECTION_WIDTH: f32 = 231.0;
 pub const SECTION_DIVIDER_WIDTH: f32 = 1.0;
 pub const NETWORK_DROPDOWN_WIDTH: f32 = 300.0;
+
+/// GitHub Desktop's resizable toolbar/sidebar geometry.
+///
+/// The sidebar minimum and the right-block defaults are the values in
+/// GitHub Desktop's `app-store.ts`; the maximum is derived from the window
+/// rather than being a fixed number.
+pub const GD_SIDEBAR_MIN_WIDTH: f32 = 220.0;
+pub const GD_SIDEBAR_DEFAULT_WIDTH: f32 = 250.0;
+pub const GD_TOOLBAR_SECTION_DEFAULT_WIDTH: f32 = 230.0;
+pub const GD_TOOLBAR_RESIZE_HANDLE_WIDTH: f32 = 6.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GdResizeHandle {
+    Sidebar,
+    Worktree,
+    Branch,
+    Network,
+}
+
+impl GdResizeHandle {
+    pub const fn key(self) -> &'static str {
+        match self {
+            GdResizeHandle::Sidebar => "sidebar",
+            GdResizeHandle::Worktree => "worktree",
+            GdResizeHandle::Branch => "branch",
+            GdResizeHandle::Network => "network",
+        }
+    }
+
+    pub const fn default_width(self) -> f32 {
+        match self {
+            GdResizeHandle::Sidebar => GD_SIDEBAR_DEFAULT_WIDTH,
+            GdResizeHandle::Worktree
+            | GdResizeHandle::Branch
+            | GdResizeHandle::Network => GD_TOOLBAR_SECTION_DEFAULT_WIDTH,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GdToolbarWidthRequest {
+    pub sidebar: f32,
+    pub worktree: f32,
+    pub branch: f32,
+    pub network: f32,
+}
+
+impl Default for GdToolbarWidthRequest {
+    fn default() -> Self {
+        Self {
+            sidebar: GD_SIDEBAR_DEFAULT_WIDTH,
+            worktree: GD_TOOLBAR_SECTION_DEFAULT_WIDTH,
+            branch: GD_TOOLBAR_SECTION_DEFAULT_WIDTH,
+            network: GD_TOOLBAR_SECTION_DEFAULT_WIDTH,
+        }
+    }
+}
+
+impl GdToolbarWidthRequest {
+    pub fn with_width(self, handle: GdResizeHandle, width: f32) -> Self {
+        match handle {
+            GdResizeHandle::Sidebar => Self { sidebar: width, ..self },
+            GdResizeHandle::Worktree => Self { worktree: width, ..self },
+            GdResizeHandle::Branch => Self { branch: width, ..self },
+            GdResizeHandle::Network => Self { network: width, ..self },
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GdToolbarWidths {
+    pub sidebar: f32,
+    pub worktree: f32,
+    pub branch: f32,
+    pub network: f32,
+}
+
+impl GdToolbarWidths {
+    pub fn width(self, handle: GdResizeHandle) -> f32 {
+        match handle {
+            GdResizeHandle::Sidebar => self.sidebar,
+            GdResizeHandle::Worktree => self.worktree,
+            GdResizeHandle::Branch => self.branch,
+            GdResizeHandle::Network => self.network,
+        }
+    }
+}
+
+/// Match GitHub Desktop's CSS-like constraint: a minimum wins when the
+/// computed maximum falls below it.
+fn gd_constrain(value: f32, min: f32, max: f32) -> f32 {
+    value.clamp(min, max.max(min))
+}
+
+/// Resolve the stored widths against the current window, left to right.
+///
+/// This mirrors GitHub Desktop's `updateResizableConstraints`:
+/// - the sidebar is clamped to 220px ..= window - default right-block widths;
+/// - worktree gets priority over branch, which gets priority over network;
+/// - each right block's minimum comes from the available width per block,
+///   while its maximum leaves room for the blocks after it.
+pub fn gd_toolbar_widths(
+    window_width: f32,
+    show_worktree: bool,
+    request: GdToolbarWidthRequest,
+) -> GdToolbarWidths {
+    let num_buttons = if show_worktree { 3.0 } else { 2.0 };
+    let toolbar_buttons_min_width = GD_TOOLBAR_SECTION_DEFAULT_WIDTH * num_buttons;
+    let max_sidebar_width = (window_width - toolbar_buttons_min_width)
+        .max(GD_SIDEBAR_MIN_WIDTH);
+    let sidebar = gd_constrain(
+        request.sidebar,
+        GD_SIDEBAR_MIN_WIDTH,
+        max_sidebar_width,
+    );
+
+    let available = (window_width - sidebar).max(0.0);
+    let per_button = available / num_buttons;
+
+    let worktree_min = (per_button - 10.0).min(170.0);
+    let worktree_max = available - GD_TOOLBAR_SECTION_DEFAULT_WIDTH * 2.0;
+    let worktree = gd_constrain(request.worktree, worktree_min, worktree_max);
+
+    let branch_min = if GD_TOOLBAR_SECTION_DEFAULT_WIDTH > per_button {
+        per_button - 10.0
+    } else {
+        GD_TOOLBAR_SECTION_DEFAULT_WIDTH
+    };
+    let branch_max = available
+        - (if show_worktree { worktree } else { 0.0 })
+        - GD_TOOLBAR_SECTION_DEFAULT_WIDTH;
+    let branch = gd_constrain(request.branch, branch_min, branch_max);
+
+    let network_min = if GD_TOOLBAR_SECTION_DEFAULT_WIDTH > per_button {
+        per_button
+    } else {
+        GD_TOOLBAR_SECTION_DEFAULT_WIDTH
+    };
+    let network_max = available
+        - branch
+        - (if show_worktree { worktree } else { 0.0 });
+    let network = gd_constrain(request.network, network_min, network_max);
+
+    GdToolbarWidths {
+        sidebar,
+        worktree,
+        branch,
+        network,
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Icon source — either a built-in IconName or a custom SVG path
@@ -393,4 +542,91 @@ fn count_badge(text: &str, color: Hsla) -> Div {
 
 pub fn vertical_divider() -> Divider {
     Divider::vertical().color(theme::toolbar_border())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{GD_SIDEBAR_MIN_WIDTH, GdToolbarWidthRequest, gd_toolbar_widths};
+
+    #[test]
+    fn github_desktop_defaults_are_250_and_230() {
+        let widths = gd_toolbar_widths(1400.0, true, GdToolbarWidthRequest::default());
+
+        assert_eq!(widths.sidebar, 250.0);
+        assert_eq!(widths.worktree, 230.0);
+        assert_eq!(widths.branch, 230.0);
+        assert_eq!(widths.network, 230.0);
+
+        let without_worktree =
+            gd_toolbar_widths(1400.0, false, GdToolbarWidthRequest::default());
+        assert_eq!(without_worktree.sidebar, 250.0);
+        assert_eq!(without_worktree.branch, 230.0);
+        assert_eq!(without_worktree.network, 230.0);
+    }
+
+    #[test]
+    fn sidebar_maximum_is_window_minus_the_default_right_blocks() {
+        let request = GdToolbarWidthRequest {
+            sidebar: 10_000.0,
+            ..GdToolbarWidthRequest::default()
+        };
+
+        assert_eq!(
+            gd_toolbar_widths(1200.0, true, request).sidebar,
+            1200.0 - 3.0 * 230.0
+        );
+        assert_eq!(
+            gd_toolbar_widths(1200.0, false, request).sidebar,
+            1200.0 - 2.0 * 230.0
+        );
+    }
+
+    #[test]
+    fn sidebar_minimum_is_220_even_on_narrow_windows() {
+        let request = GdToolbarWidthRequest {
+            sidebar: 400.0,
+            ..GdToolbarWidthRequest::default()
+        };
+
+        let widths = gd_toolbar_widths(900.0, true, request);
+        assert_eq!(widths.sidebar, GD_SIDEBAR_MIN_WIDTH);
+        assert_eq!(widths.worktree, 220.0);
+        assert_eq!(widths.branch, 230.0);
+        assert_eq!(widths.network, 230.0);
+    }
+
+    #[test]
+    fn right_blocks_shrink_in_worktree_branch_network_order() {
+        let request = GdToolbarWidthRequest {
+            sidebar: 400.0,
+            ..GdToolbarWidthRequest::default()
+        };
+
+        let widths = gd_toolbar_widths(880.0, true, request);
+        assert_eq!(widths.sidebar, GD_SIDEBAR_MIN_WIDTH);
+        assert_eq!(widths.worktree, 200.0);
+        assert_eq!(widths.branch, 230.0);
+        assert_eq!(widths.network, 230.0);
+        assert!((widths.sidebar + widths.worktree + widths.branch + widths.network - 880.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn resized_widths_are_constrained_against_the_window() {
+        let request = GdToolbarWidthRequest {
+            sidebar: 250.0,
+            worktree: 260.0,
+            branch: 300.0,
+            network: 270.0,
+        };
+        let wide = gd_toolbar_widths(1200.0, true, request);
+        assert_eq!(wide.worktree, 260.0);
+        assert_eq!(wide.branch, 300.0);
+        assert_eq!(wide.network, 270.0);
+
+        let narrow = gd_toolbar_widths(960.0, true, request);
+        assert_eq!(narrow.sidebar, 250.0);
+        assert_eq!(narrow.worktree, 250.0);
+        assert_eq!(narrow.branch, 230.0);
+        assert_eq!(narrow.network, 230.0);
+    }
 }

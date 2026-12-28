@@ -3172,6 +3172,70 @@ impl GitSparkApp {
         }
     }
 
+    pub(crate) fn gd_toolbar_width_request(
+        &self,
+    ) -> crate::ui::toolbar::GdToolbarWidthRequest {
+        let defaults = crate::ui::toolbar::GdToolbarWidthRequest::default();
+        crate::ui::toolbar::GdToolbarWidthRequest {
+            sidebar: self.settings.gd_sidebar_width.unwrap_or(defaults.sidebar),
+            worktree: self.settings.gd_worktree_width.unwrap_or(defaults.worktree),
+            branch: self.settings.gd_branch_width.unwrap_or(defaults.branch),
+            network: self.settings.gd_network_width.unwrap_or(defaults.network),
+        }
+    }
+
+    pub(crate) fn gd_toolbar_widths(
+        &self,
+        window_width: f32,
+        show_worktree: bool,
+    ) -> crate::ui::toolbar::GdToolbarWidths {
+        crate::ui::toolbar::gd_toolbar_widths(
+            window_width,
+            show_worktree,
+            self.gd_toolbar_width_request(),
+        )
+    }
+
+    fn set_gd_toolbar_width(
+        &mut self,
+        handle: crate::ui::toolbar::GdResizeHandle,
+        width: f32,
+    ) {
+        use crate::ui::toolbar::GdResizeHandle;
+
+        match handle {
+            GdResizeHandle::Sidebar => self.settings.gd_sidebar_width = Some(width),
+            GdResizeHandle::Worktree => self.settings.gd_worktree_width = Some(width),
+            GdResizeHandle::Branch => self.settings.gd_branch_width = Some(width),
+            GdResizeHandle::Network => self.settings.gd_network_width = Some(width),
+        }
+        self.queue_settings_write();
+    }
+
+    /// Store a width after a drag, in its already-constrained form so reversing
+    /// the pointer moves the edge immediately instead of through a dead zone.
+    pub(crate) fn commit_gd_toolbar_width(
+        &mut self,
+        handle: crate::ui::toolbar::GdResizeHandle,
+        width: f32,
+        window_width: f32,
+        show_worktree: bool,
+    ) {
+        let request = self
+            .gd_toolbar_width_request()
+            .with_width(handle, width);
+        let widths =
+            crate::ui::toolbar::gd_toolbar_widths(window_width, show_worktree, request);
+        self.set_gd_toolbar_width(handle, widths.width(handle));
+    }
+
+    pub(crate) fn reset_gd_toolbar_width(
+        &mut self,
+        handle: crate::ui::toolbar::GdResizeHandle,
+    ) {
+        self.set_gd_toolbar_width(handle, handle.default_width());
+    }
+
     fn close_toolbar_overlays(&mut self) {
         self.nav.show_repo_selector = false;
         self.nav.show_worktree_selector = false;

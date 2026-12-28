@@ -1,6 +1,17 @@
 use super::helpers::*;
 use super::*;
 
+#[derive(Clone)]
+struct GdResizeDrag {
+    handle: crate::ui::toolbar::GdResizeHandle,
+}
+
+impl Render for GdResizeDrag {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Empty
+    }
+}
+
 impl Render for GitSparkApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Capture window bounds and persist when they change.
@@ -115,6 +126,7 @@ impl Render for GitSparkApp {
         let menu_display = self.menu_display();
         let open_menu_full_height = menu_display == MenuDisplay::GitHubDesktop;
         let bounds = window.bounds();
+        let window_width = bounds.size.width / px(1.0);
         let window_height = bounds.size.height / px(1.0);
 
         #[cfg(target_os = "macos")]
@@ -130,22 +142,26 @@ impl Render for GitSparkApp {
         let status_bar_height = theme::z(theme::STATUS_BAR_HEIGHT) / px(1.0);
         let menu_fill_height = (window_height - menu_top - status_bar_height)
             .max(theme::z(theme::TOOLBAR_HEIGHT) / px(1.0));
-        let sidebar_width = self
-            .main_panels
-            .read(cx)
-            .sizes()
-            .first()
-            .map(|width| *width / px(1.0))
-            .unwrap_or(260.0);
         let worktree_toolbar_visible =
             !gd_layout || (self.repo.snapshot.is_some() && self.repo.worktrees.len() > 1);
+        let gd_widths = self.gd_toolbar_widths(window_width, worktree_toolbar_visible);
+        let sidebar_width = if gd_layout {
+            gd_widths.sidebar
+        } else {
+            self.main_panels
+                .read(cx)
+                .sizes()
+                .first()
+                .map(|width| *width / px(1.0))
+                .unwrap_or(260.0)
+        };
 
         // Build toolbar parts separately — they go into the resizable columns.
         // The GD layout keeps that column split: its Current repository block
         // sits over the sidebar, so its width always matches the sidebar, and
-        // the remaining blocks use fixed widths rather than stretching.
+        // the remaining blocks use the constrained GitHub Desktop widths.
         let (toolbar_left, toolbar_right) = if gd_layout {
-            let (left, right) = self.render_gd_toolbar_parts(cx);
+            let (left, right) = self.render_gd_toolbar_parts(gd_widths, cx);
             (Some(left), Some(right))
         } else {
             let (left, right) = self.render_toolbar_parts(cx);
@@ -278,16 +294,52 @@ impl Render for GitSparkApp {
                 .into_any_element()
         };
 
-        let panels = h_resizable("main-panels")
-            .with_state(&self.main_panels)
-            .child(
-                resizable_panel()
-                    .size(px(260.0))
-                    .size_range(px(200.0)..px(400.0))
-                    .child(left_column),
-            )
-            .child(resizable_panel().child(right_column));
-        let main_content = div().w_full().flex_1().min_h_0().child(panels);
+        let main_panels: AnyElement = if gd_layout {
+            // GitHub Desktop derives both edges from the window instead of a
+            // fixed width range. The sidebar keeps its full column height and
+            // its resize handle overlays the boundary, as GD's does.
+            h_flex()
+                .relative()
+                .size_full()
+                .min_h_0()
+                .child(
+                    div()
+                        .w(px(gd_widths.sidebar))
+                        .h_full()
+                        .flex_none()
+                        .min_h_0()
+                        .child(left_column),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .min_h_0()
+                        .relative()
+                        .child(right_column),
+                )
+                .child(
+                    self.render_gd_resize_handle(
+                        crate::ui::toolbar::GdResizeHandle::Sidebar,
+                        cx,
+                    )
+                    .left(px(gd_widths.sidebar - 3.0)),
+                )
+                .into_any_element()
+        } else {
+            h_resizable("main-panels")
+                .with_state(&self.main_panels)
+                .child(
+                    resizable_panel()
+                        .size(px(260.0))
+                        .size_range(px(200.0)..px(400.0))
+                        .child(left_column),
+                )
+                .child(resizable_panel().child(right_column))
+                .into_any_element()
+        };
+        let main_content = div().w_full().flex_1().min_h_0().child(main_panels);
 
         let mut root = v_flex()
             .id("app-root")
@@ -323,6 +375,7 @@ impl Render for GitSparkApp {
             menu_fill_height,
             status_bar_height,
             gd_layout,
+            gd_widths,
             open_menu_full_height,
             worktree_toolbar_visible,
             repo_filter_focused,
@@ -1551,7 +1604,11 @@ impl GitSparkApp {
         }))
     }
 
-    fn render_gd_toolbar_parts(&self, cx: &mut Context<Self>) -> (Div, Div) {
+    fn render_gd_toolbar_parts(
+        &self,
+        widths: crate::ui::toolbar::GdToolbarWidths,
+        cx: &mut Context<Self>,
+    ) -> (Div, Div) {
         use crate::ui::toolbar;
 
         let snapshot = self.repo.snapshot.as_ref();
@@ -1566,43 +1623,135 @@ impl GitSparkApp {
             .border_color(theme::toolbar_border())
             .child(self.render_repository_section(cx));
 
-        let mut right = h_flex()
+        let mut blocks = h_flex()
             .w_full()
-            .h(theme::z(theme::TOOLBAR_HEIGHT))
-            .flex_shrink_0()
-            .bg(theme::toolbar_bg())
-            .border_b_1()
-            .border_color(theme::toolbar_border());
+            .h_full()
+            .min_w_0();
 
         if worktree_visible {
-            right = right.child(
+            blocks = blocks.child(
                 div()
                     .flex_none()
-                    .w(px(toolbar::WORKTREE_SECTION_WIDTH))
+                    .w(px(widths.worktree))
                     .h_full()
                     .border_r_1()
                     .border_color(theme::toolbar_border())
                     .child(self.render_worktree_section(cx)),
             );
         }
-        right = right.child(
+        blocks = blocks.child(
             div()
                 .flex_none()
-                .w(px(toolbar::BRANCH_SECTION_WIDTH))
+                .w(px(widths.branch))
                 .h_full()
                 .border_r_1()
                 .border_color(theme::toolbar_border())
                 .child(self.render_branch_section(cx)),
         );
-        let right = right.child(
-            div()
-                .flex_none()
-                .w(px(toolbar::NETWORK_SECTION_WIDTH))
-                .h_full()
-                .child(self.render_network_section(cx)),
-        );
+        let mut right = div()
+            .relative()
+            .w_full()
+            .h(theme::z(theme::TOOLBAR_HEIGHT))
+            .flex_shrink_0()
+            .bg(theme::toolbar_bg())
+            .border_b_1()
+            .border_color(theme::toolbar_border())
+            .child(blocks.child(
+                div()
+                    .flex_none()
+                    .w(px(widths.network))
+                    .h_full()
+                    .child(self.render_network_section(cx)),
+            ));
+
+        // Handles are a sibling overlay, not children of the blocks: their
+        // 6px hit area straddles the edge and must paint above the next block.
+        let branch_right =
+            (if worktree_visible { widths.worktree } else { 0.0 }) + widths.branch;
+        let network_right = branch_right + widths.network;
+        if worktree_visible {
+            right = right.child(
+                self.render_gd_resize_handle(toolbar::GdResizeHandle::Worktree, cx)
+                    .left(px(widths.worktree - 3.0)),
+            );
+        }
+        right = right
+            .child(
+                self.render_gd_resize_handle(toolbar::GdResizeHandle::Branch, cx)
+                    .left(px(branch_right - 3.0)),
+            )
+            .child(
+                self.render_gd_resize_handle(toolbar::GdResizeHandle::Network, cx)
+                    .left(px(network_right - 3.0)),
+            );
 
         (left, right)
+    }
+
+    /// A GitHub Desktop-style invisible edge handle: 6px wide, centered on
+    /// the boundary, with a horizontal-resize cursor and double-click reset.
+    fn render_gd_resize_handle(
+        &self,
+        handle: crate::ui::toolbar::GdResizeHandle,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        use crate::ui::toolbar;
+
+        div()
+            .id(SharedString::from(format!("gd-resize-{}", handle.key())))
+            .absolute()
+            .top_0()
+            .h_full()
+            .w(px(toolbar::GD_TOOLBAR_RESIZE_HANDLE_WIDTH))
+            .cursor_ew_resize()
+            .occlude()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|app, _event: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    app.gd_resize_last_x = Some(window.mouse_position().x / px(1.0));
+                }),
+            )
+            .on_click(cx.listener(move |app, event: &ClickEvent, _window, cx| {
+                if event.click_count() == 2 {
+                    app.reset_gd_toolbar_width(handle);
+                    app.gd_resize_last_x = None;
+                    cx.notify();
+                }
+            }))
+            .on_drag(GdResizeDrag { handle }, |drag, _, _, cx| {
+                cx.stop_propagation();
+                cx.new(|_| drag.clone())
+            })
+            .on_drag_move(cx.listener(Self::handle_gd_resize_move))
+    }
+
+    fn handle_gd_resize_move(
+        &mut self,
+        event: &DragMoveEvent<GdResizeDrag>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let x = event.event.position.x / px(1.0);
+        let Some(previous_x) = self.gd_resize_last_x else {
+            self.gd_resize_last_x = Some(x);
+            return;
+        };
+        self.gd_resize_last_x = Some(x);
+        let delta = x - previous_x;
+        if delta == 0.0 {
+            return;
+        }
+
+        let handle = event.drag(cx).handle;
+        let window_width = window.bounds().size.width / px(1.0);
+        let show_worktree = self.repo.snapshot.is_some() && self.repo.worktrees.len() > 1;
+        let width = self
+            .gd_toolbar_widths(window_width, show_worktree)
+            .width(handle)
+            + delta;
+        self.commit_gd_toolbar_width(handle, width, window_width, show_worktree);
+        cx.notify();
     }
 
     pub(crate) fn prepare_commit_summary_field_for_automation(&mut self) {
@@ -4197,6 +4346,7 @@ fn render_toolbar_selector_overlay(
     menu_fill_height: f32,
     status_bar_height: f32,
     gd_layout: bool,
+    gd_widths: crate::ui::toolbar::GdToolbarWidths,
     open_menu_full_height: bool,
     worktree_toolbar_visible: bool,
     repo_filter_focused: bool,
@@ -4316,7 +4466,7 @@ fn render_toolbar_selector_overlay(
     if app.nav.show_branch_selector {
         let left = sidebar_width
             + if gd_layout && worktree_toolbar_visible {
-                crate::ui::toolbar::WORKTREE_SECTION_WIDTH
+                gd_widths.worktree
             } else {
                 0.0
             };
@@ -4376,10 +4526,10 @@ fn render_toolbar_selector_overlay(
         let left = sidebar_width
             + if gd_layout {
                 (if worktree_toolbar_visible {
-                    crate::ui::toolbar::WORKTREE_SECTION_WIDTH
+                    gd_widths.worktree
                 } else {
                     0.0
-                }) + crate::ui::toolbar::BRANCH_SECTION_WIDTH
+                }) + gd_widths.branch
             } else {
                 crate::ui::toolbar::BRANCH_SECTION_WIDTH
                     + crate::ui::toolbar::SECTION_DIVIDER_WIDTH

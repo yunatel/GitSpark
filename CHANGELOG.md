@@ -9,8 +9,15 @@
   which replaces the tabs with Current repository, Current worktree, Current
   branch and Fetch origin toolbar blocks. Current worktree appears only when
   the repository has more than one worktree. Current repository matches the
-  Changes/History sidebar width; the other blocks keep fixed widths instead of
-  stretching across the row.
+  Changes/History sidebar width; the other blocks use GitHub Desktop's
+  resizable widths described below instead of stretching across the row.
+- **GitHub Desktop width behavior for that toolbar.** In the GitHub Desktop
+  layout the sidebar defaults to 250px, has a 220px minimum, and expands up to
+  the window width minus the reserved space for the visible right blocks.
+  Current worktree, Current branch and Fetch origin default to 230px each and
+  can be resized from their right edge, with their limits derived from the
+  available space in GitHub Desktop's priority order. Double-click an edge to
+  reset it; widths persist and are re-constrained as the window is resized.
 - **Choose how toolbar dropdowns open.** Settings ▸ Appearance has a Dropdown
   Menus preference: Compact keeps the current capped picker sizes, while
   GitHub Desktop extends Current repository, Current worktree and Current

@@ -446,6 +446,18 @@ pub struct AppSettings {
     /// "github-desktop" (the same dim used by GitHub Desktop foldouts).
     #[serde(default)]
     pub menu_backdrop: Option<String>,
+    /// Stored widths for the GitHub Desktop toolbar layout. `None` means the
+    /// GitHub Desktop default (250 for the sidebar, 230 for toolbar blocks).
+    /// Values are re-constrained against the window on every render; keeping
+    /// the requested value lets a width return when the window grows again.
+    #[serde(default)]
+    pub gd_sidebar_width: Option<f32>,
+    #[serde(default)]
+    pub gd_worktree_width: Option<f32>,
+    #[serde(default)]
+    pub gd_branch_width: Option<f32>,
+    #[serde(default)]
+    pub gd_network_width: Option<f32>,
     /// Repositories open as tabs, in strip order.
     ///
     /// Distinct from `recent_repos`, which is a history of everything ever
@@ -482,6 +494,10 @@ impl Default for AppSettings {
             repository_display: None,
             menu_display: None,
             menu_backdrop: None,
+            gd_sidebar_width: None,
+            gd_worktree_width: None,
+            gd_branch_width: None,
+            gd_network_width: None,
             open_repos: Vec::new(),
             active_repo: None,
             tab_size: None,

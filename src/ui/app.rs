@@ -332,6 +332,10 @@ pub struct GitSparkApp {
     pub(crate) menu_bar: Option<Entity<crate::ui::titlebar::MenuBar>>,
     pub(crate) menu_bar_availability: Option<crate::MenuAvailability>,
     main_panels: Entity<ResizableState>,
+    /// Pointer x at the last GitHub Desktop resize-drag event. The drag
+    /// payload identifies the handle; applying relative deltas keeps the
+    /// gesture stable even when the layout re-clamps the width mid-drag.
+    gd_resize_last_x: Option<f32>,
 }
 
 /// Short debounce before starting a repository load.
@@ -462,6 +466,7 @@ impl GitSparkApp {
             menu_bar: None,
             menu_bar_availability: None,
             main_panels: cx.new(|_| ResizableState::default()),
+            gd_resize_last_x: None,
         };
 
         // Register zoom actions at the window level so they work regardless of focus

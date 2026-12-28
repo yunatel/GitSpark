@@ -418,6 +418,10 @@ struct AutomationSnapshot {
     repository_display: String,
     menu_display: String,
     menu_backdrop: String,
+    gd_sidebar_width: f32,
+    gd_worktree_width: f32,
+    gd_branch_width: f32,
+    gd_network_width: f32,
     active_dialog: String,
     network_action: Option<String>,
     ai_in_flight: bool,
@@ -951,6 +955,10 @@ impl GitSparkApp {
     }
 
     fn automation_snapshot(&self) -> AutomationSnapshot {
+        let gd_widths = self.gd_toolbar_widths(
+            self.settings.window_size.width,
+            self.repo.snapshot.is_some() && self.repo.worktrees.len() > 1,
+        );
         AutomationSnapshot {
             repo: self
                 .repo
@@ -1058,6 +1066,10 @@ impl GitSparkApp {
             repository_display: self.repository_display().as_str().to_string(),
             menu_display: self.menu_display().as_str().to_string(),
             menu_backdrop: self.menu_backdrop().as_str().to_string(),
+            gd_sidebar_width: gd_widths.sidebar,
+            gd_worktree_width: gd_widths.worktree,
+            gd_branch_width: gd_widths.branch,
+            gd_network_width: gd_widths.network,
             active_dialog: active_dialog_name(&self.nav.active_dialog).to_string(),
             network_action: self.network.active_action.map(network_action_name),
             ai_in_flight: self.commit.ai_in_flight,

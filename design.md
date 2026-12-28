@@ -293,9 +293,10 @@ Two real radii. A third would be noticed.
 | `TOOLBAR_HEIGHT` | 50 | Fixed. Matches GitHub Desktop. |
 | `STATUS_BAR_HEIGHT` | 26 | Fixed. |
 | `SIDEBAR_WIDTH` / `SIDEBAR_MIN_WIDTH` | 260 / 220 | Resizable via `h_resizable`. |
-| `WORKTREE_SECTION_WIDTH` | 220 | Toolbar section 2. |
 | `BRANCH_SECTION_WIDTH` | 300 | Toolbar section 3. |
 | `NETWORK_SECTION_WIDTH` | 231 | Toolbar section 4. |
+| `GD_SIDEBAR_MIN_WIDTH` / `GD_SIDEBAR_DEFAULT_WIDTH` | 220 / 250 | GitHub Desktop layout sidebar. |
+| `GD_TOOLBAR_SECTION_DEFAULT_WIDTH` | 230 | Default for each resizable GitHub Desktop toolbar block. |
 | `ROW_HEIGHT` / `ROW_HEIGHT_COMPACT` | 32 / 28 | List rows. `uniform_list` needs these exact. |
 | `CONTROL_HEIGHT` | 34 | Buttons, fields, dropdown triggers. |
 | `TAB_HEIGHT` | 34 | Sidebar tab bar. |
@@ -491,8 +492,9 @@ operation.
 
 The GitHub Desktop layout keeps the column split: Current repository sits
 above the sidebar and takes its width, so the first block stays aligned when
-the sidebar is resized. Current worktree (220px), Current branch (300px) and
-Fetch origin (231px) use fixed widths and are not stretched across the row.
+the sidebar is resized. Current worktree, Current branch and Fetch origin use
+GitHub Desktop's resizable widths — 230px by default — and are not stretched
+across the row.
 
 That list is a **drop-down under `+`**, not a panel. It began as a sidebar
 takeover, which meant clicking a control at the far right of the window made a
@@ -620,6 +622,18 @@ toolbar picker when set to GitHub Desktop — 40% black in the light arm and
 keeps the transparent backdrop. All toolbar pickers are mounted at the window
 root so their panels and this backdrop paint above the resizable-panel
 splitter, and they end above the status bar.
+
+In the GitHub Desktop layout the sidebar and the three right toolbar blocks use
+GitHub Desktop's resizable widths. The sidebar defaults to 250px with a 220px
+minimum; its maximum is the window width minus 230px per visible right block.
+That reserves the default space for worktree, branch and network (worktree is
+absent for single-worktree repositories). The right blocks default to 230px
+each, have 6px-wide resize handles centered on their right edges, and compute
+their limits from the space left after the sidebar in worktree → branch →
+network order. A double-click on a handle restores its default (250px for the
+sidebar). Widths are persisted; when the window narrows, the displayed values
+are constrained without discarding the stored value, so they return when the
+window grows.
 
 ### 8.11 Text field
 
