@@ -4375,11 +4375,11 @@ fn render_toolbar_selector_overlay(
     if shows_network {
         let left = sidebar_width
             + if gd_layout {
-                if worktree_toolbar_visible {
+                (if worktree_toolbar_visible {
                     crate::ui::toolbar::WORKTREE_SECTION_WIDTH
                 } else {
                     0.0
-                }
+                }) + crate::ui::toolbar::BRANCH_SECTION_WIDTH
             } else {
                 crate::ui::toolbar::BRANCH_SECTION_WIDTH
                     + crate::ui::toolbar::SECTION_DIVIDER_WIDTH
