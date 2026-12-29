@@ -805,7 +805,8 @@ state through automation where useful.
 **Still to do:** mutating-operation snapshots (commit/checkout/branch/network)
 still use the full-diff path; avoid that too, cache or collapse the repeated
 identity config reads found by 14.2, expose cache/sync state through
-automation where useful, and run the before/after 14.4 measurements.
+automation where useful, and complete clean controlled 14.4 measurements
+(write results outside the measured repository).
 
 ### 14.4 Verify
 
@@ -817,6 +818,20 @@ explicitly that opening/switching to a repository with real changes does not
 temporarily (or otherwise) render it as empty without a diff while results are
 loading: count such occurrences in a scripted run and check that they drop to
 zero in the tested flows.
+
+**Release comparison (29 Dec 2026):** five isolated release runs were compared
+with the 25 Dec baseline. Single-repo prefix: 74 git calls vs 75, 0 on MAIN in
+both; git subprocess time rose from 3665 ms to 4701 ms (current repo had more
+dirty files because measurement outputs were written inside it). Wall-time
+medians moved from 2386/2607 ms (open/refresh) to 2609/2993 ms; snapshot and
+action timings include snapshot polling and changed repo state, so this is not
+a clean before/after proof. Switching tests add: open repository B in a new tab
+1645 ms; switch to cached A response 909 ms with 28 changed files immediately
+present; switch to cached B response 82 ms with 1 changed file immediately
+present; fresh snapshots complete after 2735/1692 ms. Switching adds 88 git
+calls, all off MAIN. Details are in `perf/results/comparison-2026-12-29.md`.
+Before closing 14.4, rerun with results written outside the measured repo and
+confirm the no-empty-state occurrence count in a scripted open/switch flow.
 
 ## 15. Force push "Recommended" state after history rewriting
 
