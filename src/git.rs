@@ -347,12 +347,22 @@ impl GitClient {
 
     pub fn open_repo(&self, path: impl Into<PathBuf>) -> Result<RepoSnapshot> {
         let repo_path = self.resolve_repo_root(path.into().as_path())?;
-        self.snapshot(&repo_path)
+        self.snapshot_without_diffs(&repo_path)
     }
 
     pub fn refresh_repo(&self, path: &Path) -> Result<RepoSnapshot> {
         let repo_path = self.resolve_repo_root(path)?;
-        self.snapshot(&repo_path)
+        self.snapshot_without_diffs(&repo_path)
+    }
+
+    /// Cheap status-first snapshot used while a previous snapshot is still on
+    /// screen. Only fields derived from `git status` are populated; the caller
+    /// merges them into the last-known snapshot and follows up with the full
+    /// [`Self::refresh_repo`]. Keeping this separate lets a newly changed file
+    /// appear before the expensive diff/history/identity reads finish.
+    pub fn refresh_repo_status(&self, path: &Path) -> Result<RepoSnapshot> {
+        let repo_path = self.resolve_repo_root(path)?;
+        self.status_snapshot(&repo_path)
     }
 
     pub fn read_watch_fingerprint(&self, path: &Path) -> Result<String> {
@@ -1864,6 +1874,22 @@ impl GitClient {
     }
 
     fn snapshot(&self, repo_path: &Path) -> Result<RepoSnapshot> {
+        self.snapshot_inner(repo_path, true)
+    }
+
+    /// Full snapshot for a mutating operation, which still wants the complete
+    /// diff set so the workspace can paint immediately after a commit/switch.
+    /// Background refreshes use the lighter variant below and fetch only the
+    /// selected file's diff afterwards.
+    fn snapshot_without_diffs(&self, repo_path: &Path) -> Result<RepoSnapshot> {
+        self.snapshot_inner(repo_path, false)
+    }
+
+    fn snapshot_inner(
+        &self,
+        repo_path: &Path,
+        include_diffs: bool,
+    ) -> Result<RepoSnapshot> {
         let status = self.read_status(repo_path)?;
         let repo_name = repo_path
             .file_name()
@@ -1872,7 +1898,11 @@ impl GitClient {
             .unwrap_or_else(|| repo_path.display().to_string());
 
         let branches = self.list_branches(repo_path)?;
-        let diffs = self.build_diffs(repo_path, &status.changes)?;
+        let diffs = if include_diffs {
+            self.build_diffs(repo_path, &status.changes)?
+        } else {
+            Vec::new()
+        };
         let history = self.fetch_history(repo_path, 100).unwrap_or_default();
         let tags = self.list_tags(repo_path).unwrap_or_default();
         let stash_count = self.stash_count(repo_path).unwrap_or(0);
@@ -1954,6 +1984,32 @@ impl GitClient {
             stash_files,
             remote_url,
             meta_errors,
+        })
+    }
+
+    fn status_snapshot(&self, repo_path: &Path) -> Result<RepoSnapshot> {
+        let status = self.read_status(repo_path)?;
+        let repo_name = repo_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .map(ToOwned::to_owned)
+            .unwrap_or_else(|| repo_path.display().to_string());
+
+        Ok(RepoSnapshot {
+            repo: RepoSummary {
+                path: repo_path.to_path_buf(),
+                name: repo_name,
+                current_branch: status.current_branch,
+                head_oid: status.head_oid,
+                remote_name: None,
+                has_github_remote: false,
+                ahead: status.ahead,
+                behind: status.behind,
+                has_upstream: false,
+                last_fetched: None,
+            },
+            changes: status.changes,
+            ..Default::default()
         })
     }
 
@@ -5508,6 +5564,32 @@ mod tests {
                 entry.path
             );
         }
+        fs::remove_dir_all(&repo).ok();
+    }
+
+    #[test]
+    fn refresh_snapshot_defers_diffs_to_single_file_load() {
+        let repo = temp_repo("lazy-diff");
+        run_git(&repo, &["init", "-b", "main"]);
+        run_git(&repo, &["config", "user.name", "GitSpark Test"]);
+        run_git(&repo, &["config", "user.email", "test@gitspark.local"]);
+        fs::write(repo.join("a.rs"), "one\ntwo\n").unwrap();
+        run_git(&repo, &["add", "--all"]);
+        run_git(&repo, &["commit", "-m", "initial"]);
+        fs::write(repo.join("a.rs"), "one\ntwo\nthree\n").unwrap();
+
+        let client = GitClient::new();
+        let snapshot = client.refresh_repo(&repo).unwrap();
+        assert_eq!(snapshot.changes.len(), 1);
+        assert!(
+            snapshot.diffs.is_empty(),
+            "a refresh snapshot must not read every diff up front"
+        );
+
+        let diff = client
+            .get_file_diff(&repo, &snapshot.changes[0].path)
+            .unwrap();
+        assert!(diff.diff.contains("+three"));
         fs::remove_dir_all(&repo).ok();
     }
 }

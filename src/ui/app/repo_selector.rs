@@ -149,6 +149,10 @@ pub(super) fn render_repo_selector_panel(
         })
         .cloned()
         .collect();
+    let changed_counts: Vec<usize> = repos_snapshot
+        .iter()
+        .map(|path| app.changed_count_for_repo(path))
+        .collect();
     let repo_list = if repos_snapshot.is_empty() {
         let empty_message = if repo_filter.is_empty() {
             "No recent repositories"
@@ -174,6 +178,7 @@ pub(super) fn render_repo_selector_panel(
         div().flex_1().child(
             uniform_list("repo-list", count, {
                 let repos = repos_snapshot.clone();
+                let changed_counts = changed_counts.clone();
                 let current = app
                     .repo
                     .snapshot
@@ -185,6 +190,7 @@ pub(super) fn render_repo_selector_panel(
                     range
                         .map(|ix| {
                             let repo_path = &repos[ix];
+                            let changed = changed_counts[ix];
                             let display_name = repo_path
                                 .file_name()
                                 .map(|n| n.to_string_lossy().to_string())
@@ -225,6 +231,21 @@ pub(super) fn render_repo_selector_panel(
                                             .child(display_name),
                                     ),
                                 )
+                                // Keep the same changed-file badge that the
+                                // Tabs display carries on each repository.
+                                .when(changed > 0, |el| {
+                                    el.child(
+                                        div()
+                                            .flex_shrink_0()
+                                            .px(theme::z(theme::SPACE_2))
+                                            .py(px(1.0))
+                                            .rounded(theme::z(theme::RADIUS_PILL))
+                                            .bg(theme::surface_bg())
+                                            .text_size(theme::z(theme::FONT_SIZE_XS))
+                                            .text_color(theme::text_muted())
+                                            .child(changed.to_string()),
+                                    )
+                                })
                                 .child(if is_current {
                                     div()
                                         .id(SharedString::from(format!(

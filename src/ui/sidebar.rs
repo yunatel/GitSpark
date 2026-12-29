@@ -5,6 +5,7 @@ use gpui_component::{Icon, IconName, h_flex, v_flex};
 use crate::models::{ChangeEntry, CommitInfo};
 use crate::ui::app::GitSparkApp;
 use crate::ui::changes_context_menu;
+use crate::ui::domain_state::RepoSyncState;
 use crate::ui::history_context_menu;
 use crate::ui::ids::stable_id_slug;
 use crate::ui::theme;
@@ -125,6 +126,9 @@ pub fn render_sidebar_interactive(
     cx: &mut Context<GitSparkApp>,
 ) -> Div {
     let snapshot = app.repo.snapshot.as_ref();
+    if snapshot.is_none() && app.repo.sync_state == RepoSyncState::Loading {
+        return render_repository_loading_state();
+    }
     let empty_changes: Vec<ChangeEntry> = vec![];
     let empty_history: Vec<CommitInfo> = vec![];
     let changes = snapshot
@@ -945,6 +949,36 @@ pub fn render_no_changes_state(
                             )
                             // Cards
                             .child(cards),
+                    ),
+            ),
+    )
+}
+
+/// Shown while the first snapshot for the active repository has not arrived.
+///
+/// This deliberately is not the "No changes" or "No repository selected"
+/// state: an interrupted or slow first load must never look like an empty
+/// repository.
+pub fn render_repository_loading_state() -> Div {
+    div().size_full().min_h_0().child(
+        h_flex()
+            .size_full()
+            .justify_center()
+            .items_center()
+            .child(
+                v_flex()
+                    .items_center()
+                    .gap(z(8.0))
+                    .child(
+                        Icon::new(IconName::LoaderCircle)
+                            .size(z(18.0))
+                            .text_color(theme::text_muted()),
+                    )
+                    .child(
+                        div()
+                            .text_size(z(13.0))
+                            .text_color(theme::text_muted())
+                            .child("Loading repository\u{2026}"),
                     ),
             ),
     )
