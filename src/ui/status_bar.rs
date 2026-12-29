@@ -9,6 +9,7 @@ pub fn render_status_bar(
     error_message: &str,
     branch_name: Option<&str>,
     change_count: usize,
+    sync_label: Option<&str>,
 ) -> Div {
     let has_error = !error_message.is_empty();
 
@@ -57,6 +58,25 @@ pub fn render_status_bar(
                 .text_size(z(11.0))
                 .text_color(theme::text_muted())
                 .child(format!("{change_count} changed")),
+        );
+    }
+
+    if let Some(label) = sync_label {
+        bar = bar.child(
+            h_flex()
+                .items_center()
+                .gap(z(4.0))
+                .child(
+                    Icon::new(IconName::LoaderCircle)
+                        .size(z(12.0))
+                        .text_color(theme::text_muted()),
+                )
+                .child(
+                    div()
+                        .text_size(z(11.0))
+                        .text_color(theme::text_muted())
+                        .child(label.to_string()),
+                ),
         );
     }
 

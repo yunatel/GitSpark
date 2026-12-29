@@ -1,6 +1,10 @@
 use super::helpers::*;
 use super::*;
 
+use std::collections::HashMap;
+
+use crate::ui::domain_state::RepoSyncState;
+
 /// Open the native folder picker off the UI thread.
 ///
 /// The synchronous `rfd` picker spins an OS message loop on the calling
@@ -61,40 +65,68 @@ impl GitSparkApp {
                             self.messages.error_message.clear();
                         }
                         Err(err) => {
+                            self.repo.sync_state = RepoSyncState::Idle;
                             self.messages.status_message = "Repository not loaded.".to_string();
                             self.messages.error_message =
                                 format!("Failed to open repository: {err:#}");
                         }
                     }
                 }
-                AppEvent::RepoRefreshed(path, Ok(snapshot), reason) => {
-                    let should_apply = self
+                AppEvent::RepoStatusUpdated(path, snapshot, token) => {
+                    if self.active_refresh_token != Some(token) {
+                        continue;
+                    }
+                    let is_current = self
                         .repo_path()
                         .map(PathBuf::from)
                         .map(|current_path| crate::repo_path::same_path(&current_path, &path))
                         .unwrap_or(false);
-                    if !should_apply {
-                        continue;
+                    if is_current {
+                        self.apply_refresh_status(snapshot);
                     }
-                    self.adopt_snapshot(snapshot);
-                    if reason == RepoRefreshReason::Manual {
-                        self.messages.status_message = "Repository refreshed.".to_string();
-                    }
-                    self.messages.error_message.clear();
                 }
-                AppEvent::RepoRefreshed(path, Err(err), reason) => {
-                    let should_apply = self
+                AppEvent::RepoRefreshed(path, result, reason, token) => {
+                    if self.active_refresh_token != Some(token) {
+                        continue;
+                    }
+                    self.refresh_in_flight = false;
+                    self.active_refresh_token = None;
+                    let is_current = self
                         .repo_path()
                         .map(PathBuf::from)
                         .map(|current_path| crate::repo_path::same_path(&current_path, &path))
                         .unwrap_or(false);
-                    if !should_apply {
-                        continue;
+                    if is_current {
+                        match result {
+                            Ok(snapshot) => {
+                                self.adopt_snapshot(snapshot);
+                                if reason == RepoRefreshReason::Manual {
+                                    self.messages.status_message =
+                                        "Repository refreshed.".to_string();
+                                }
+                                self.messages.error_message.clear();
+                            }
+                            Err(err) => {
+                                self.repo.sync_state = RepoSyncState::Idle;
+                                if reason == RepoRefreshReason::Manual {
+                                    self.messages.error_message =
+                                        format!("Refresh failed: {err:#}");
+                                } else {
+                                    self.messages.error_message = err;
+                                }
+                            }
+                        }
                     }
-                    if reason == RepoRefreshReason::Manual {
-                        self.messages.error_message = format!("Refresh failed: {err:#}");
-                    } else {
-                        self.messages.error_message = err;
+                    self.start_repo_refresh(cx);
+                }
+                AppEvent::RepoWatchTriggered(path) => {
+                    let is_current = self
+                        .repo_path()
+                        .map(PathBuf::from)
+                        .map(|current_path| crate::repo_path::same_path(&current_path, &path))
+                        .unwrap_or(false);
+                    if is_current {
+                        self.request_repo_refresh(RepoRefreshReason::Watch, cx);
                     }
                 }
                 AppEvent::BranchSwitched(Ok(snapshot), branch) => {
@@ -661,6 +693,25 @@ impl GitSparkApp {
         self.messages.error_message.clear();
         self.nav.show_repo_selector = false;
         self.stop_repo_watch();
+        // Switching repositories invalidates any refresh still in flight for
+        // the previous one, and starts a fresh single-flight window.
+        self.repo_refresh_generation.fetch_add(1, Ordering::SeqCst);
+        self.refresh_in_flight = false;
+        self.refresh_pending = false;
+        self.refresh_pending_reason = None;
+        self.active_refresh_token = None;
+        if self.repo.snapshot.is_none() {
+            if let Some(cached) = self.cached_repo_snapshot(&path) {
+                self.adopt_snapshot(cached);
+                // The load below will start the watcher when it lands.
+                self.stop_repo_watch();
+            }
+        }
+        self.repo.sync_state = if self.repo.snapshot.is_some() {
+            RepoSyncState::Syncing
+        } else {
+            RepoSyncState::Loading
+        };
         self.add_recent_repo(path.clone());
         let tx = self.event_tx.clone();
         let git = GitClient::new();
@@ -875,23 +926,66 @@ impl GitSparkApp {
         reason: RepoRefreshReason,
         cx: &mut Context<Self>,
     ) {
-        let Some(path) = self.repo_path().map(PathBuf::from) else {
+        if self.repo_path().is_none() {
             self.messages.error_message = "No repository selected.".to_string();
             return;
-        };
+        }
 
         if reason == RepoRefreshReason::Manual {
             self.messages.status_message = "Refreshing repository...".to_string();
         }
         self.messages.error_message.clear();
+        self.repo.sync_state = if self.repo.snapshot.is_some() {
+            RepoSyncState::Syncing
+        } else {
+            RepoSyncState::Loading
+        };
+        self.refresh_pending = true;
+        if reason == RepoRefreshReason::Manual
+            || self.refresh_pending_reason.is_none()
+        {
+            self.refresh_pending_reason = Some(reason);
+        }
+        self.start_repo_refresh(cx);
+        cx.notify();
+    }
+
+    /// Start the single in-flight refresh for the active repository, if one is
+    /// queued. Requests that arrive while it runs collapse into one follow-up
+    /// after it completes, so a burst of watcher events or manual refreshes can
+    /// never leave several full snapshots racing each other.
+    pub(crate) fn start_repo_refresh(&mut self, _cx: &mut Context<Self>) {
+        if self.refresh_in_flight || !self.refresh_pending {
+            return;
+        }
+        let Some(path) = self.repo_path().map(PathBuf::from) else {
+            self.refresh_pending = false;
+            return;
+        };
+
+        self.refresh_pending = false;
+        let reason = self
+            .refresh_pending_reason
+            .take()
+            .unwrap_or(RepoRefreshReason::Manual);
+        self.refresh_in_flight = true;
+        let token = self.repo_refresh_generation.fetch_add(1, Ordering::SeqCst) + 1;
+        self.active_refresh_token = Some(token);
+
         let tx = self.event_tx.clone();
         let git = GitClient::new();
         let event_path = path.clone();
         thread::spawn(move || {
+            if let Ok(partial) = git.refresh_repo_status(&path) {
+                let _ = tx.send(AppEvent::RepoStatusUpdated(
+                    event_path.clone(),
+                    partial,
+                    token,
+                ));
+            }
             let res = git.refresh_repo(&path).map_err(|e| format!("{e:#}"));
-            let _ = tx.send(AppEvent::RepoRefreshed(event_path, res, reason));
+            let _ = tx.send(AppEvent::RepoRefreshed(event_path, res, reason, token));
         });
-        cx.notify();
     }
 
     pub(crate) fn stop_repo_watch(&mut self) {
@@ -3434,6 +3528,7 @@ impl GitSparkApp {
             }
         }
         self.repo.snapshot = Some(snapshot);
+        self.repo.sync_state = RepoSyncState::Idle;
         self.repo.worktrees = worktrees;
         self.reconcile_commit_inclusions(&changed_paths);
 
@@ -3476,6 +3571,79 @@ impl GitSparkApp {
         if let Some(path) = self.repo_path().map(PathBuf::from) {
             self.adopt_path_into_active_tab(&path);
         }
+    }
+
+    /// Merge the cheap status-only refresh over the last-known snapshot.
+    ///
+    /// Diffs are kept only for paths whose status did not change; new or
+    /// retyped files have no entry yet and the UI shows a loading placeholder
+    /// instead of claiming there are no local changes.
+    fn apply_refresh_status(&mut self, partial: RepoSnapshot) -> bool {
+        let Some(current) = self.repo.snapshot.as_mut() else {
+            return false;
+        };
+        if !crate::repo_path::same_path(&current.repo.path, &partial.repo.path) {
+            return false;
+        }
+
+        let old_status: HashMap<String, String> = current
+            .changes
+            .iter()
+            .map(|change| (change.path.clone(), change.status.clone()))
+            .collect();
+        let new_changes = partial.changes;
+        {
+            let new_status: HashMap<&str, &str> = new_changes
+                .iter()
+                .map(|change| (change.path.as_str(), change.status.as_str()))
+                .collect();
+            current.diffs.retain(|diff| {
+                new_status.get(diff.path.as_str()).copied()
+                    == old_status.get(&diff.path).map(String::as_str)
+            });
+        }
+        current.repo.current_branch = partial.repo.current_branch;
+        current.repo.head_oid = partial.repo.head_oid;
+        current.repo.ahead = partial.repo.ahead;
+        current.repo.behind = partial.repo.behind;
+        current.changes = new_changes;
+
+        let next_selected = {
+            let changes = self
+                .repo
+                .snapshot
+                .as_ref()
+                .map(|snapshot| snapshot.changes.as_slice())
+                .unwrap_or(&[]);
+            self.selection
+                .selected_change
+                .clone()
+                .filter(|path| changes.iter().any(|change| &change.path == path))
+                .or_else(|| changes.first().map(|change| change.path.clone()))
+        };
+        if self.selection.selected_change.as_ref() != next_selected.as_ref() {
+            self.selection.selected_diff_lines.clear();
+        }
+        self.selection.selected_change = next_selected;
+        true
+    }
+
+    fn cached_repo_snapshot(&self, path: &Path) -> Option<RepoSnapshot> {
+        self.recent_repo_snapshots
+            .iter()
+            .find(|(cached_path, _)| crate::repo_path::same_path(cached_path, path))
+            .map(|(_, snapshot)| snapshot.clone())
+    }
+
+    /// Keep a bounded last-known snapshot for repositories whose tab was
+    /// closed, so reopening one paints immediately and revalidates behind it.
+    pub(super) fn remember_repo_snapshot(&mut self, snapshot: RepoSnapshot) {
+        const RECENT_SNAPSHOT_CACHE_CAP: usize = 6;
+        let path = snapshot.repo.path.clone();
+        self.recent_repo_snapshots
+            .retain(|(cached_path, _)| !crate::repo_path::same_path(cached_path, &path));
+        self.recent_repo_snapshots.insert(0, (path, snapshot));
+        self.recent_repo_snapshots.truncate(RECENT_SNAPSHOT_CACHE_CAP);
     }
 
     fn refresh_git_operation_state(&mut self, target_hint: Option<String>) {
@@ -3930,12 +4098,9 @@ fn watch_repository(path: PathBuf, token: u64, generation: Arc<AtomicU64>, tx: N
         eprintln!("[watch] fingerprint changed; refreshing {}", path.display());
         last_fingerprint = Some(current_fingerprint);
 
-        let res = git.refresh_repo(&path).map_err(|e| format!("{e:#}"));
-        let _ = tx.send(AppEvent::RepoRefreshed(
-            path.clone(),
-            res,
-            RepoRefreshReason::Watch,
-        ));
+        // Let the app coalesce this with any other refresh requests instead of
+        // running a full snapshot on the watcher thread.
+        let _ = tx.send(AppEvent::RepoWatchTriggered(path.clone()));
     }
 }
 
@@ -3984,12 +4149,7 @@ fn poll_repository(
         eprintln!("[poll] fingerprint changed; refreshing {}", path.display());
         last_fingerprint = Some(current_fingerprint);
 
-        let res = git.refresh_repo(&path).map_err(|e| format!("{e:#}"));
-        let _ = tx.send(AppEvent::RepoRefreshed(
-            path.clone(),
-            res,
-            RepoRefreshReason::Watch,
-        ));
+        let _ = tx.send(AppEvent::RepoWatchTriggered(path.clone()));
     }
 }
 

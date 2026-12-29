@@ -60,6 +60,15 @@
   Changes keeps the newest local commit below the form with an `Undo` button.
   The Undo block now survives reopening the app, while a commit that has been
   pushed no longer offers it.
+- **Repository data no longer looks empty while it is loading.** A first open
+  shows an explicit loading view instead of "No repository selected" or a
+  zero-change sidebar; refreshes keep the last-known snapshot visible and show
+  a subtle syncing indicator in the status bar and command block. Reopening a
+  recently closed tab paints its last snapshot immediately, and a cheap
+  status-only pass updates the changed-file list before the full snapshot
+  arrives. A changed file whose diff is still loading now says "Loading
+  diff…" instead of falsely reporting "No local changes"; a true clean tree
+  still shows the normal no-changes view.
 
 ### Fixed
 

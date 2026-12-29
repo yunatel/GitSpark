@@ -74,7 +74,16 @@ pub(crate) enum AppEvent {
     /// a load answerable only to the request it was started for, even when
     /// several tabs were switched through while it was in flight.
     RepoLoaded(PathBuf, Result<RepoSnapshot, String>),
-    RepoRefreshed(PathBuf, Result<RepoSnapshot, String>, RepoRefreshReason),
+    /// Cheap status-only update sent before the full refresh completes.
+    RepoStatusUpdated(PathBuf, RepoSnapshot, u64),
+    RepoRefreshed(
+        PathBuf,
+        Result<RepoSnapshot, String>,
+        RepoRefreshReason,
+        u64,
+    ),
+    /// The filesystem watcher noticed a changed fingerprint.
+    RepoWatchTriggered(PathBuf),
     BranchSwitched(Result<RepoSnapshot, String>, String),
     BranchSwitchWithChanges {
         target_branch: String,
@@ -256,6 +265,18 @@ pub struct GitSparkApp {
     /// adopted into whatever tab is now active — which then looked like a
     /// duplicate and cost the real tab for that repository.
     pending_repo_load: Option<PathBuf>,
+    /// Latest-known snapshot per recently closed repository. A closed tab's
+    /// snapshot is kept so reopening it can paint the last-known state
+    /// immediately instead of starting from an empty repository.
+    recent_repo_snapshots: Vec<(PathBuf, RepoSnapshot)>,
+    /// Single-flight refresh state. `refresh_pending` coalesces any number of
+    /// manual/watcher requests into one follow-up refresh after the in-flight
+    /// one finishes, and the token lets an obsolete result be ignored.
+    repo_refresh_generation: Arc<AtomicU64>,
+    refresh_in_flight: bool,
+    refresh_pending: bool,
+    refresh_pending_reason: Option<RepoRefreshReason>,
+    active_refresh_token: Option<u64>,
     pub(crate) event_tx: NotifySender,
     event_rx: Receiver<AppEvent>,
     // Text input state
@@ -413,6 +434,12 @@ impl GitSparkApp {
             repo_load_generation: Arc::new(AtomicU64::new(0)),
             watched_repo_path: None,
             pending_repo_load: None,
+            recent_repo_snapshots: Vec::new(),
+            repo_refresh_generation: Arc::new(AtomicU64::new(0)),
+            refresh_in_flight: false,
+            refresh_pending: false,
+            refresh_pending_reason: None,
+            active_refresh_token: None,
             event_tx,
             event_rx,
             summary_focus: cx.focus_handle(),

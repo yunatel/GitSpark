@@ -87,8 +87,22 @@ pub fn force_push_branch_state(snapshot: &RepoSnapshot) -> ForcePushBranchState 
     }
 }
 
+/// How the active repository's data is being loaded or synchronized.
+///
+/// `Loading` means there is no snapshot to show yet, so the UI must not
+/// present the repository as empty. `Syncing` means a previous snapshot is on
+/// screen and a fresh one is being fetched in the background.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RepoSyncState {
+    #[default]
+    Idle,
+    Loading,
+    Syncing,
+}
+
 pub struct RepoState {
     pub snapshot: Option<RepoSnapshot>,
+    pub sync_state: RepoSyncState,
     /// Worktrees for the open repository.
     ///
     /// Loaded lazily when the picker opens rather than on every refresh: it
@@ -129,6 +143,7 @@ impl Default for RepoState {
     fn default() -> Self {
         Self {
             snapshot: None,
+            sync_state: RepoSyncState::Idle,
             worktrees: Vec::new(),
             identity: GitIdentity::default(),
             local_identity: GitIdentity::default(),

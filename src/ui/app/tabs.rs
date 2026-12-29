@@ -198,6 +198,14 @@ impl GitSparkApp {
         }
 
         let next = repo_tabs::active_after_close(self.tabs.len(), self.active_tab, index);
+        let closed_snapshot = if index == self.active_tab {
+            self.repo.snapshot.clone()
+        } else {
+            self.tabs
+                .get(index)
+                .and_then(|tab| tab.parked.as_ref())
+                .and_then(|state| state.repo.snapshot.clone())
+        };
 
         // Park first so the removal below cannot drop live state that belongs
         // to a tab which is staying open.
@@ -233,6 +241,9 @@ impl GitSparkApp {
             }
         }
 
+        if let Some(snapshot) = closed_snapshot {
+            self.remember_repo_snapshot(snapshot);
+        }
         self.persist_open_tabs();
         cx.notify();
     }

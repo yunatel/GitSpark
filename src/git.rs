@@ -355,6 +355,16 @@ impl GitClient {
         self.snapshot(&repo_path)
     }
 
+    /// Cheap status-first snapshot used while a previous snapshot is still on
+    /// screen. Only fields derived from `git status` are populated; the caller
+    /// merges them into the last-known snapshot and follows up with the full
+    /// [`Self::refresh_repo`]. Keeping this separate lets a newly changed file
+    /// appear before the expensive diff/history/identity reads finish.
+    pub fn refresh_repo_status(&self, path: &Path) -> Result<RepoSnapshot> {
+        let repo_path = self.resolve_repo_root(path)?;
+        self.status_snapshot(&repo_path)
+    }
+
     pub fn read_watch_fingerprint(&self, path: &Path) -> Result<String> {
         let repo_path = self.resolve_repo_root(path)?;
         let status = self.run_git(
@@ -1954,6 +1964,32 @@ impl GitClient {
             stash_files,
             remote_url,
             meta_errors,
+        })
+    }
+
+    fn status_snapshot(&self, repo_path: &Path) -> Result<RepoSnapshot> {
+        let status = self.read_status(repo_path)?;
+        let repo_name = repo_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .map(ToOwned::to_owned)
+            .unwrap_or_else(|| repo_path.display().to_string());
+
+        Ok(RepoSnapshot {
+            repo: RepoSummary {
+                path: repo_path.to_path_buf(),
+                name: repo_name,
+                current_branch: status.current_branch,
+                head_oid: status.head_oid,
+                remote_name: None,
+                has_github_remote: false,
+                ahead: status.ahead,
+                behind: status.behind,
+                has_upstream: false,
+                last_fetched: None,
+            },
+            changes: status.changes,
+            ..Default::default()
         })
     }
 

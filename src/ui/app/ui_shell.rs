@@ -1,6 +1,8 @@
 use super::helpers::*;
 use super::*;
 
+use crate::ui::domain_state::RepoSyncState;
+
 #[derive(Clone)]
 struct GdResizeDrag {
     handle: crate::ui::toolbar::GdResizeHandle,
@@ -1830,7 +1832,10 @@ impl GitSparkApp {
         let mut sidebar = crate::ui::sidebar::render_sidebar_interactive(self, view, cx);
 
         // Commit form with interactive handlers (only on Changes tab)
-        if sidebar_tab == SidebarTab::Changes {
+        if sidebar_tab == SidebarTab::Changes
+            && !(self.repo.snapshot.is_none()
+                && self.repo.sync_state == RepoSyncState::Loading)
+        {
             let branch_name = self
                 .repo
                 .snapshot
@@ -3749,6 +3754,34 @@ impl GitSparkApp {
             div().into_any_element()
         };
 
+        let sync_indicator = if self.repo.sync_state == RepoSyncState::Idle {
+            None
+        } else {
+            let label = if self.repo.sync_state == RepoSyncState::Loading {
+                "Loading repository\u{2026}"
+            } else {
+                "Syncing repository\u{2026}"
+            };
+            Some(
+                h_flex()
+                    .id("command-block-sync-indicator")
+                    .items_center()
+                    .gap(px(5.0))
+                    .px(px(2.0))
+                    .child(
+                        Icon::new(IconName::LoaderCircle)
+                            .size(px(11.0))
+                            .text_color(theme::text_muted()),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(11.0))
+                            .text_color(theme::text_muted())
+                            .child(label),
+                    ),
+            )
+        };
+
         v_flex()
             .w_full()
             .border_t_1()
@@ -3764,6 +3797,7 @@ impl GitSparkApp {
             )
             .child(description_group)
             .when_some(identity_warning, |this, warning| this.child(warning))
+            .when_some(sync_indicator, |this, indicator| this.child(indicator))
             .child(
                 Button::new("commit-btn")
                     .label(commit_label)
@@ -3798,6 +3832,10 @@ impl GitSparkApp {
         let sidebar_tab = self.nav.sidebar_tab;
 
         if self.repo.snapshot.is_none() {
+            if self.repo.sync_state == RepoSyncState::Loading {
+                return crate::ui::sidebar::render_repository_loading_state()
+                    .into_any_element();
+            }
             return crate::ui::sidebar::render_no_repository_state(&view, cx)
                 .into_any_element();
         }
@@ -3834,23 +3872,54 @@ impl GitSparkApp {
         // Find the diff entry for the selected file.
         let selected_diff = selected_file.and_then(|path| diffs.iter().find(|d| d.path == path));
 
-        // No local changes — show suggestion cards in the workspace
-        if sidebar_tab == SidebarTab::Changes && diffs.is_empty() {
-            let snapshot = self.repo.snapshot.as_ref();
-            let ahead = snapshot.map(|s| s.repo.ahead).unwrap_or(0);
-            let behind = snapshot.map(|s| s.repo.behind).unwrap_or(0);
-            let remote = snapshot.and_then(|s| s.repo.remote_name.as_deref());
-            let has_github_remote = snapshot.map(|s| s.repo.has_github_remote).unwrap_or(false);
-            let content = crate::ui::sidebar::render_no_changes_state(
-                &view,
-                ahead,
-                behind,
-                remote,
-                has_github_remote,
-                cx,
-            )
-            .into_any_element();
-            return self.render_workspace_with_operation(content, cx);
+        // No local changes — only when the snapshot really reports a clean
+        // working tree. An empty diff list alongside a non-empty change list
+        // means diff enrichment has not landed (or failed) yet; saying "No
+        // local changes" there would be a false empty state.
+        if sidebar_tab == SidebarTab::Changes {
+            let changes_empty = self
+                .repo
+                .snapshot
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.changes.is_empty());
+            if changes_empty && diffs.is_empty() {
+                let snapshot = self.repo.snapshot.as_ref();
+                let ahead = snapshot.map(|s| s.repo.ahead).unwrap_or(0);
+                let behind = snapshot.map(|s| s.repo.behind).unwrap_or(0);
+                let remote = snapshot.and_then(|s| s.repo.remote_name.as_deref());
+                let has_github_remote =
+                    snapshot.map(|s| s.repo.has_github_remote).unwrap_or(false);
+                let content = crate::ui::sidebar::render_no_changes_state(
+                    &view,
+                    ahead,
+                    behind,
+                    remote,
+                    has_github_remote,
+                    cx,
+                )
+                .into_any_element();
+                return self.render_workspace_with_operation(content, cx);
+            }
+            if selected_file.is_some() && selected_diff.is_none() {
+                let label = if self.repo.sync_state == RepoSyncState::Idle {
+                    "Diff unavailable."
+                } else {
+                    "Loading diff\u{2026}"
+                };
+                let content = div()
+                    .size_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .text_size(theme::z(13.0))
+                            .text_color(theme::text_muted())
+                            .child(label),
+                    )
+                    .into_any_element();
+                return self.render_workspace_with_operation(content, cx);
+            }
         }
 
         // Show file list panel on History tab (Changes tab has sidebar file list)
@@ -4347,11 +4416,17 @@ impl GitSparkApp {
             .as_ref()
             .map(|s| s.changes.len())
             .unwrap_or(0);
+        let sync_label = match self.repo.sync_state {
+            RepoSyncState::Idle => None,
+            RepoSyncState::Loading => Some("Loading repository\u{2026}"),
+            RepoSyncState::Syncing => Some("Syncing\u{2026}"),
+        };
         crate::ui::status_bar::render_status_bar(
             &self.messages.status_message,
             &self.messages.error_message,
             branch,
             change_count,
+            sync_label,
         )
     }
 }

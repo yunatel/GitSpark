@@ -532,7 +532,8 @@ IDs and verify the settings in both theme families and light/dark appearance.
 
 ## 14. Cache repository-derived results like GitHub Desktop
 
-**Status:** Open — investigate GitHub Desktop first, then implement.
+**Status:** In progress — GitHub Desktop audit recorded; first caching/sync
+slice implemented, remaining invalidation/tests/measurements listed in 14.3–14.4.
 
 **Primary goal:** make situations where GitSpark displays an empty repository
 or shows no changes/diff files while changes actually exist as rare as
@@ -758,6 +759,28 @@ Correctness comes first: a cached count must match fresh git output after
 every mutation, including external edits and worktree/branch switches. Add
 tests for invalidation, coalescing and stale-read races, and expose the cache
 state through automation where useful.
+
+**Implemented so far:**
+- explicit `RepoSyncState::{Idle, Loading, Syncing}` on the active repository;
+  first load renders a loading view instead of "No repository selected" or a
+  zero-change sidebar, and refreshes keep the previous snapshot on screen;
+- status bar and command block show a `Loading repository…` / `Syncing…`
+  indicator while work is in flight;
+- recently closed tabs keep their last snapshot in a bounded in-memory cache
+  (six repositories) and paint it immediately on reopen before refreshing;
+- refresh requests are single-flight per active repository: watcher, manual
+  and operation refresh requests collapse into one follow-up, and a refresh
+  token discards obsolete results; repository switches invalidate the token;
+- a refresh first sends a cheap `git status`-only snapshot, which updates the
+  changed-file list/branch/ahead-behind immediately, then sends the full
+  snapshot; diffs are retained only for files whose status did not change and
+  the Changes workspace shows a "Loading diff…" placeholder rather than
+  "No local changes" when a changed file has no diff yet.
+
+**Still to do:** move full diff text to lazy per-selected-file loading, add
+selective per-file invalidation for external edits (currently a full snapshot
+still rebuilds all diffs), add automated tests for coalescing/stale results,
+and run the 14.2/14.4 measurements.
 
 ### 14.4 Verify
 
