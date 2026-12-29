@@ -10,6 +10,16 @@ This repo should not be treated like a web app:
 - no browser layout engine
 - GPUI uses retained-mode element trees, not immediate mode
 
+## Repository workflow (temporary)
+
+Until JacobSamro responds to upstream PR #19 and we have reviewed the response
+and decided the next steps, work only in the fork `yunatel/GitSpark` (remote
+`origin`). Do not use the `upstream` remote (`JacobSamro/GitSpark`) for
+branches, merges, pushes, pull requests, reviews, comments or other changes.
+Do not open or update PRs against `JacobSamro/GitSpark`; leave PR #19 there
+as-is. This rule overrides the upstream workflow in `PLANS.md` while it is in
+effect. Revisit it only after JacobSamro's response and an explicit decision.
+
 ## Design system
 
 `design.md` is the visual language — tokens, component specs, elevation, the
