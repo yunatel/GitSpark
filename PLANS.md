@@ -728,6 +728,24 @@ switches and snapshots, how many git calls land on the main thread and what
 they cost. Identify the results that dominate the perceived delay (diff counts
 are the first candidate) and where the UI blocks on them.
 
+**Trace findings (29 Dec 2026, isolated debug build, `GITSPARK_TRACE_GIT=1`,
+scripted automation run against a temp repo with three changed files):**
+opened the repo, took two automation snapshots, ran two manual refreshes,
+switched to History and selected the first commit, switched back to Changes and
+selected two changed files. The run made **84 git calls, 0 of them on MAIN**,
+for ~5.1 s of subprocess time (debug build; ~60 ms per call on this machine).
+Repeated queries were: `config` ×36 (three snapshots × 12: global/repo/local
+identity each reading `user.name`, `user.email`, `pull.rebase`,
+`init.defaultBranch`), `status` ×13, `rev-parse` ×10, `diff` ×9, `stash` ×4,
+`ls-files` ×3, `tag` ×3, `worktree` ×3, `show` ×2, `diff-tree` ×1. The two
+automation `snapshot` commands themselves caused no git calls; the repetitions
+come from open/refresh/watcher and from the full snapshot's identity and
+metadata reads. A refresh no longer reads every changed file's diff up front —
+only the selected file's `git diff` appears — but repeated open/refresh still
+re-reads the 12 identity config values, tags, remotes, worktrees and the stash
+metadata. These are the next candidates for a short-lived repository-scoped
+cache or a single combined config read.
+
 ### 14.3 Implement caching and invalidation
 
 Design and implement a repository-scoped cache for the chosen results, starting
@@ -775,12 +793,19 @@ state through automation where useful.
   changed-file list/branch/ahead-behind immediately, then sends the full
   snapshot; diffs are retained only for files whose status did not change and
   the Changes workspace shows a "Loading diff…" placeholder rather than
-  "No local changes" when a changed file has no diff yet.
+  "No local changes" when a changed file has no diff yet;
+- open/refresh snapshots no longer compute every changed file's diff: the
+  selected file's diff is fetched by the worker-side single-file path, a
+  pending per-file request is coalesced, and its result is inserted into the
+  snapshot when it lands (AI commit generation gathers diffs on its worker
+  instead of relying on the snapshot carrying all of them);
+- unit tests cover the stale-refresh token, the status-pass diff-retention
+  rule, and that a refresh snapshot defers diffs to the single-file path.
 
-**Still to do:** move full diff text to lazy per-selected-file loading, add
-selective per-file invalidation for external edits (currently a full snapshot
-still rebuilds all diffs), add automated tests for coalescing/stale results,
-and run the 14.2/14.4 measurements.
+**Still to do:** mutating-operation snapshots (commit/checkout/branch/network)
+still use the full-diff path; avoid that too, cache or collapse the repeated
+identity config reads found by 14.2, expose cache/sync state through
+automation where useful, and run the before/after 14.4 measurements.
 
 ### 14.4 Verify
 
@@ -802,3 +827,18 @@ Desktop's `Recommended` state after amending, rebasing or squashing a pushed
 commit changes the main command to `Force push <remote>` with a menu containing
 only Fetch. GitSpark does not implement those history-rewriting operations
 yet; wire this recommendation when they land.
+
+## 16. Show changed-file counts in the GitHub Desktop repository picker
+
+**Status:** Done in the plan-14 branch — pending PR.
+
+In the Tabs display, each open repository tab carries the changed-file count,
+and overview/background loading populates it. With Repository Display set to
+GitHub Desktop the tab strip is not shown, and the Current repository
+drop-down lists recent repositories without their counts, so the same
+repository looks different in the two displays. Show the last-known
+changed-file count next to each repository name in that picker (active
+snapshot, parked-tab badge, or the recently closed snapshot cache), without
+spawning per-repository refreshes just to paint the list. Keep the count
+visible when it is cached and omit the badge only for a genuinely clean
+repository or one whose count has never been loaded.

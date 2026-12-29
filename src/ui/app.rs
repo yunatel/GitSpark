@@ -269,6 +269,9 @@ pub struct GitSparkApp {
     /// snapshot is kept so reopening it can paint the last-known state
     /// immediately instead of starting from an empty repository.
     recent_repo_snapshots: Vec<(PathBuf, RepoSnapshot)>,
+    /// The working-tree file whose diff is currently being fetched, so a
+    /// refresh cannot queue the same single-file read twice.
+    pending_file_diff: Option<String>,
     /// Single-flight refresh state. `refresh_pending` coalesces any number of
     /// manual/watcher requests into one follow-up refresh after the in-flight
     /// one finishes, and the token lets an obsolete result be ignored.
@@ -435,6 +438,7 @@ impl GitSparkApp {
             watched_repo_path: None,
             pending_repo_load: None,
             recent_repo_snapshots: Vec::new(),
+            pending_file_diff: None,
             repo_refresh_generation: Arc::new(AtomicU64::new(0)),
             refresh_in_flight: false,
             refresh_pending: false,

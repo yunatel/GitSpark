@@ -3901,10 +3901,12 @@ impl GitSparkApp {
                 return self.render_workspace_with_operation(content, cx);
             }
             if selected_file.is_some() && selected_diff.is_none() {
-                let label = if self.repo.sync_state == RepoSyncState::Idle {
-                    "Diff unavailable."
-                } else {
+                let label = if self.pending_file_diff.is_some()
+                    || self.repo.sync_state != RepoSyncState::Idle
+                {
                     "Loading diff\u{2026}"
+                } else {
+                    "Diff unavailable."
                 };
                 let content = div()
                     .size_full()

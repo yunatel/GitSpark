@@ -68,10 +68,17 @@
   status-only pass updates the changed-file list before the full snapshot
   arrives. A changed file whose diff is still loading now says "Loading
   diff…" instead of falsely reporting "No local changes"; a true clean tree
-  still shows the normal no-changes view.
+  still shows the normal no-changes view. Open/refresh snapshots also stop
+  reading every changed file's diff up front; diffs load for the selected file
+  as it is viewed.
 
 ### Fixed
 
+- **Changed-file counts now appear in the GitHub Desktop repository picker.**
+  With Repository Display set to GitHub Desktop, the Current repository
+  drop-down now shows the same bounded changed-file badge as the Tabs display,
+  using the active snapshot, an open tab's parked badge, or the recently
+  closed tab's cached snapshot without starting extra refreshes.
 - **The Tabs command-block menu now aligns with the command block's left edge.**
   The Current Branch toolbar section's 300px width was applied to an element
   that already owned `flex_1`, so it collapsed to its content width and moved
