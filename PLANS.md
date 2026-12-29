@@ -575,6 +575,150 @@ Inspect the GitHub Desktop source (development branch) to answer:
 Record the findings here before choosing the design, with file references to
 the GitHub Desktop implementation.
 
+**Audit findings (desktop/desktop `development` @ `6078524`, 28 Dec 2026):**
+
+*Scope and lifetime.* GitHub Desktop does not persist the git-derived
+repository results reviewed below. All of them live in renderer-process memory
+for the lifetime of the app.
+Three app-singleton containers in `AppStore` hold it, keyed by
+`getRepositoryStateKey` (`id:path`, or `hash:` for unsaved repositories — see
+`app/src/models/repository.ts:114`), so each worktree gets its own entry:
+
+- `RepositoryStateCache` (`app/src/lib/stores/repository-state-cache.ts:33-85`)
+  keeps the whole `IRepositoryState` per repository/worktree: working-directory
+  status with files (and per-file partial-selection masks), the selected
+  files/diff, `commitSelection` (selected SHAs, `changesetData` with
+  `linesAdded`/`linesDeleted`, selected file, diff), branches (`tip`,
+  `allBranches`, `recentBranches`, default branch, open PRs, force-push map),
+  compare state (`commitSHAs`, form state), worktrees, `commitLookup`
+  (`Map<sha, Commit>`), `localCommitSHAs`, `aheadBehind`, `remote`,
+  `lastFetched`, author, tags, conflict state and commit message/co-author
+  inputs.
+- `GitStoreCache` (`app/src/lib/stores/git-store-cache.ts:20-124`) keeps one
+  `GitStore` per working directory. `GitStore` holds history SHAs, commits,
+  branches/tags/remotes, stash entries and `aheadBehind`
+  (`app/src/lib/stores/git-store.ts:117-167`).
+- `localRepositoryStateLookup` (`app/src/lib/stores/app-store.ts:677`) keeps a
+  `changedFilesCount` + `aheadBehind` pair for every repository in the sidebar.
+
+Entries are not keyed per branch, commit or view. There is no TTL, no LRU and no
+memory bound: `RepositoryStateCache` has no delete method at all, and
+`GitStoreCache.remove` is only called when the selected repository is found to
+be missing (`app/src/lib/stores/app-store.ts:2408-2414`) or on repository
+transfer/rename. `commitLookup` is never evicted. Linked worktrees are separate
+entries (different working directory); when switching worktrees,
+`RepositoryStateCache.seedFromWorktree` copies repository-shared data
+(branch lists, default branch, open PRs, worktrees, `commitLookup`, remote,
+`lastFetched`, author, tags) so the target can render immediately, but leaves
+the working directory, checked-out branch, diff and in-flight state empty
+(`app/src/lib/stores/repository-state-cache.ts:294-334`,
+`app/src/lib/stores/app-store.ts:7400-7460`). Nothing derived is validated
+against disk on reuse; `lastFetched` is reconstructed from the `FETCH_HEAD`
+mtime (`app/src/lib/stores/git-store.ts:1600-1627`), and persisted data is
+limited to user inputs/preferences (commit drafts, tags-to-push).
+
+*What is computed and what is cached.* The working-directory list comes from
+one `git status --no-optional-locks --untracked-files=all --branch
+--porcelain=2 -z` invocation, whose header already carries the branch, tip,
+upstream and ahead/behind — no separate ahead/behind call is made for it
+(`app/src/lib/git/status.ts:190-288`, parsed at
+`app/src/lib/stores/git-store.ts:1233-1285`). That status has no line counts:
+GitHub Desktop deliberately shows only file status for uncommitted changes and
+computes no per-file or total working-directory `linesAdded`/`linesDeleted`.
+
+The line stats do exist for history/PR changesets. On commit selection,
+`_loadChangedFilesForCurrentSelection` runs one
+`git log <sha> -C -M -m -1 --no-show-signature --first-parent --raw
+--format=format: --numstat -z` (or one `git diff --raw --numstat` for a range
+or merge-base comparison) and stores files + `linesAdded`/`linesDeleted` in
+`commitSelection.changesetData`
+(`app/src/lib/stores/app-store.ts:2206-2269`,
+`app/src/lib/git/log.ts:214-341`, `app/src/lib/git/diff.ts:250-339`). That is
+only the currently displayed selection: it is replaced when the selection
+changes, and the code comments that it "might wanna store the changed files per
+SHA/path" — i.e. there is no per-commit/per-path cache. PR comparison
+recomputes its own changeset the same way
+(`app/src/lib/stores/app-store.ts:12285-12364`).
+
+The diff text is computed on demand for the single selected file
+(`getWorkingDirectoryDiff` / `getCommitDiff`); it is kept in state only while
+that same selection stays selected, and a status refresh preserves the cached
+diff when the selected file ID is unchanged
+(`app/src/lib/stores/updates/changes-state.ts:63-104`). Switching files or
+commits loads the diff again.
+
+*Refresh triggers.*
+
+- Repository selection: `_selectRepository` updates `selectedRepository` and
+  emits before awaiting anything; `_selectRepositoryRefreshTasks` launches
+  `_refreshRepository` without awaiting it
+  (`app/src/lib/stores/app-store.ts:2356-2428, 2461-2498`), so the cached state
+  of the newly selected repository is shown while the refresh runs.
+  `refreshRepositoryCore` reloads status, remotes, branches, the active
+  section, stash entries, author, worktrees, tags and compare state
+  (`app/src/lib/stores/app-store.ts:4451-4548`).
+- Window focus: the main process `focus` IPC calls
+  `dispatcher.refreshRepository(selectedRepository)`
+  (`app/src/ui/index.tsx:366-381`).
+- View switch: changing to Changes updates the tab and emits first, then runs
+  `refreshChangesSection` with `includingStatus: true`, i.e. `git status` is
+  re-run on every switch (`app/src/lib/stores/app-store.ts:3639-3682,
+  4756-4776`). Switching to History runs `loadLocalCommits` (a fresh commit
+  query), but `_initializeCompare` skips rebuilding the history list when the
+  tip is unchanged and commit SHAs are already present
+  (`app/src/lib/stores/app-store.ts:4783-4796, 1991-2008`). Loaded commit
+  objects are reused from `commitLookup`.
+- Git operation completion: commit, checkout, discard, merge, fetch and the
+  other mutation actions call `_refreshRepository` / `_loadStatus` afterwards
+  (many call sites in `app/src/lib/stores/app-store.ts`).
+- Filesystem watchers: none for repositories. Only the log `tailer.ts` watches
+  a file; there is no `fs.watch`/chokidar on the working tree. External edits
+  are picked up by the next status refresh: focus, tab switch,
+  selection or a periodic pass.
+- Timers: `RepositoryIndicatorUpdater` refreshes sidebar indicators for all
+  repositories except the selected one sequentially every 15 minutes
+  (+0–30 s skew) and may background-fetch for them
+  (`app/src/lib/stores/helpers/repository-indicator-updater.ts:4-6, 43-124`,
+  `app/src/lib/stores/app-store.ts:4597-4704`). For the selected repository,
+  `BackgroundFetcher` uses the server-provided interval or defaults to 1 hour,
+  minimum 5 minutes, and refreshes ahead/behind after a fetch
+  (`app/src/lib/stores/helpers/background-fetcher.ts:8-18, 79-149`,
+  `app/src/lib/stores/git-store.ts:1114-1134`).
+
+*Coalescing, cancellation and stale-while-revalidate.* Ordinary refresh calls
+are not debounced or de-duplicated by timestamp; the old state is simply kept
+until fresh data replaces it. The visible consequence is stale-while-revalidate
+behaviour without an explicit "syncing" indicator: old files/diff remain on
+screen during a status load because state is not cleared before the await, and
+the History compare path has an explicit "tip unchanged" short-circuit. On a
+cold start there is no cache, so the initial empty state can be shown until the
+first status returns. Assisted-commit work adds targeted coalescing — paused
+refreshes are stored per repository and latest wins
+(`app/src/lib/assisted-commit/readers.ts:52-71, 324-343`), and concurrent
+history requests are dropped via `requestsInFight` rather than queued
+(`app/src/lib/stores/git-store.ts:126, 234-297`). Obsolete diff reads are not
+aborted; their results are discarded by re-checking the selection/ownership
+after the await (`app/src/lib/assisted-commit/selection-display.ts:132-217`).
+`ExpiringOperationCache` exists but is used only for GitHub avatar URLs, not
+repository data (`app/src/ui/lib/avatar.tsx`).
+
+*Invalidation and eviction.* There are no watcher- or mutation-driven
+invalidation hooks for individual cached values: a new status replaces the
+whole `workingDirectory` and `aheadBehind` after the refresh, a new commit
+selection replaces `changesetData`, and a new diff replaces the old one only
+when the selection still matches. Since nothing derived is persisted, there is
+no cross-restart validation. Cache entries (and loaded commit objects) are
+otherwise retained for the app's lifetime; eviction is limited to replacing
+with newer values, dropping a diff on selection change, clearing on missing
+repository, and transferring/removing entries on repository identity changes.
+
+**Implication for GitSpark:** GitHub Desktop's design is last-known state in
+memory plus background re-query, not a result cache with TTLs or persisted
+entries. It has no equivalent of a per-file working-directory diff-stat cache
+and no per-SHA cache of changeset stats; both would be new ground for the
+GitSpark plan. The explicit "never show empty while loading" and visible
+refresh indicator requirements go beyond what GitHub Desktop implements.
+
 ### 14.2 Compare with GitSpark
 
 Use the perf tooling from 9 and `GITSPARK_TRACE_GIT=1` to record which
