@@ -136,6 +136,15 @@
   light theme's sidebar and commit area the wrong shade and the dark theme's
   panels one step too light. Text inputs now use GitHub Desktop's
   `--box-background-color` as well.
+
+### Chore
+
+- **Documented the repository workflow.** `AGENTS.md` and `PLANS.md` now
+  require a branch per change, tests and verification, removing the completed
+  plan item and updating `CHANGELOG.md` in the same branch before a PR, and
+  manual PR merges by the repository owner. Work stays in `yunatel/GitSpark`;
+  the upstream remote is not touched.
+
 ## [0.9.1] - 2026-08-23
 
 ### Added

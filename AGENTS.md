@@ -10,15 +10,27 @@ This repo should not be treated like a web app:
 - no browser layout engine
 - GPUI uses retained-mode element trees, not immediate mode
 
-## Repository workflow (temporary)
+## Repository workflow
 
-Until JacobSamro responds to upstream PR #19 and we have reviewed the response
-and decided the next steps, work only in the fork `yunatel/GitSpark` (remote
-`origin`). Do not use the `upstream` remote (`JacobSamro/GitSpark`) for
-branches, merges, pushes, pull requests, reviews, comments or other changes.
-Do not open or update PRs against `JacobSamro/GitSpark`; leave PR #19 there
-as-is. This rule overrides the upstream workflow in `PLANS.md` while it is in
-effect. Revisit it only after JacobSamro's response and an explicit decision.
+Work only in the fork `yunatel/GitSpark` (remote `origin`). Do not use the
+`upstream` remote (`JacobSamro/GitSpark`) for branches, merges, pushes, pull
+requests, reviews, comments or other changes. Do not open or update PRs against
+`JacobSamro/GitSpark`; leave PR #19 there as-is. Revisit this only after
+JacobSamro's response and an explicit decision.
+
+For every change:
+
+1. Start from an up-to-date `origin/master` and create a branch. When the task
+   is listed in `PLANS.md`, name the branch for that task; otherwise name it
+   after the change (`feat/...`, `fix/...`, `docs/...`).
+2. Make the change in that branch, with the necessary tests and verification
+   that everything works.
+3. Before opening a PR, remove the completed item from `PLANS.md` (when there
+   was one) and add what was done to `CHANGELOG.md` in the same branch.
+4. Only then open a PR against `master` in `yunatel/GitSpark`. Merging a PR is
+   done manually by the repository owner; agents never merge it.
+5. Do not push directly to `master`, and do not include unrelated staged files
+   in the branch or PR.
 
 ## Design system
 

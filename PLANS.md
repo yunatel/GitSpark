@@ -17,24 +17,18 @@ something to copy blindly: port the intent, not the implementation.
 
 ## Workflow
 
-- `master` is the stable line of the fork. **Do not push directly to it.**
-- Do work in feature branches (`feat/...`, `fix/...`) and push them to `origin`
-  (the `yunatel/GitSpark` fork).
-- Changes reach `master` through a pull request from a feature branch.
-- Before opening or merging a PR, refresh the branch with upstream:
-  ```powershell
-  git fetch upstream
-  git merge upstream/master
-  ```
-- To update fork `master` itself from upstream without extra features:
-  ```powershell
-  git fetch upstream
-  git switch master
-  git merge --ff-only upstream/master
-  git push origin master
-  ```
-- The GitHub Desktop theme is being developed on
-  `feat/github-desktop-theme`.
+- `master` is the stable line of the fork `yunatel/GitSpark` (`origin`). **Do
+  not push directly to it.**
+- Start every change from an up-to-date `origin/master` in its own branch. If
+  the task is listed here, name the branch for that plan item; otherwise use a
+  descriptive branch name (`feat/...`, `fix/...`, `docs/...`).
+- Implement the change with the necessary tests and verification.
+- Before opening a PR, remove the completed item(s) from this plan (if any)
+  and record what was done in `CHANGELOG.md`, in the same branch.
+- Open the PR only after that, against `master` in `yunatel/GitSpark`. Merge
+  PRs only manually by the repository owner; agents never merge them.
+- Do not use the `upstream` remote (`JacobSamro/GitSpark`); work only in the
+  fork. Delete the branch after its PR is merged.
 
 ## 1. Crash when adding a repository
 
