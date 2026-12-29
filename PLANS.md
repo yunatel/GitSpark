@@ -842,18 +842,3 @@ Desktop's `Recommended` state after amending, rebasing or squashing a pushed
 commit changes the main command to `Force push <remote>` with a menu containing
 only Fetch. GitSpark does not implement those history-rewriting operations
 yet; wire this recommendation when they land.
-
-## 16. Show changed-file counts in the GitHub Desktop repository picker
-
-**Status:** Done in the plan-14 branch — pending PR.
-
-In the Tabs display, each open repository tab carries the changed-file count,
-and overview/background loading populates it. With Repository Display set to
-GitHub Desktop the tab strip is not shown, and the Current repository
-drop-down lists recent repositories without their counts, so the same
-repository looks different in the two displays. Show the last-known
-changed-file count next to each repository name in that picker (active
-snapshot, parked-tab badge, or the recently closed snapshot cache), without
-spawning per-repository refreshes just to paint the list. Keep the count
-visible when it is cached and omit the badge only for a genuinely clean
-repository or one whose count has never been loaded.
